@@ -19,15 +19,25 @@ sealed class MushafBook {
   Set<int> surahsOn(int page);
 }
 
-/// حفص: صفحات مطابقة للمطبوع بخط مستقل لكل صفحة.
+/// موضع خلاف: الكلمة في حفص، وما يقابلها في الرواية المعروضة.
+class Khilaf {
+  const Khilaf(this.hafs, this.riwaya);
+  final String hafs;
+  final String riwaya;
+}
+
+/// صفحات حفص المطابقة للمطبوع بخط مستقل لكل صفحة. تُعرض عليها أيضًا شعبة،
+/// مع [khilaf] لتلوين الكلمات التي تخالف فيها حفصًا (المفتاح سورة:آية:كلمة).
 class HafsBook extends MushafBook {
-  HafsBook(this.repo, this.fonts);
+  HafsBook(this.repo, this.fonts, {RiwayaInfo? info, this.khilaf = const {}})
+    : info = info ?? riwayaInfo(RiwayaId.hafs);
 
   final MushafRepository repo;
   final PageFonts fonts;
+  final Map<String, Khilaf> khilaf;
 
   @override
-  RiwayaInfo get info => riwayaInfo(RiwayaId.hafs);
+  final RiwayaInfo info;
   @override
   List<Surah> get surahs => repo.surahs;
   @override

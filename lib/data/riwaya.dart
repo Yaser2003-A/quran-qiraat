@@ -12,6 +12,7 @@ class RiwayaInfo {
     required this.approxMb,
     this.dataFile,
     this.fontFile,
+    this.khilafAsset,
   });
 
   final RiwayaId id;
@@ -31,7 +32,11 @@ class RiwayaInfo {
   final String? dataFile;
   final String? fontFile;
 
-  bool get usesPageFonts => id == RiwayaId.hafs;
+  /// للروايات المعروضة على صفحات حفص: ملف مواضع الخلاف مع حفص.
+  final String? khilafAsset;
+
+  /// تُعرض على صفحات حفص بخطوط الصفحات: حفص، وشعبة مع تلوين مواضع الخلاف.
+  bool get usesPageFonts => id == RiwayaId.hafs || khilafAsset != null;
 }
 
 /// بيانات المجمع (النص بالرسم العثماني، ورقم الصفحة والسطر لكل آية، والخط) من
@@ -53,9 +58,10 @@ const riwayat = <RiwayaInfo>[
     name: 'شعبة',
     fullName: 'شعبة عن عاصم',
     color: Color(0xFF4C6B2F),
-    approxMb: 2.8,
-    dataFile: 'shouba/data/ShoubaData08.json',
-    fontFile: 'shouba/font/shouba.8.ttf',
+    approxMb: 198,
+    // شعبة وحفص كلاهما عن عاصم بالعدّ الكوفي ورسم واحد، فتُعرض شعبة على
+    // صفحات حفص نفسها وتُلوَّن الكلمات التي تخالف فيها حفصًا.
+    khilafAsset: 'assets/data/khilaf_shouba.json',
   ),
   RiwayaInfo(
     id: RiwayaId.warsh,

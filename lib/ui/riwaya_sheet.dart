@@ -184,13 +184,26 @@ class RiwayaDownloadTile extends StatelessWidget {
     final downloading = dl != null && dl.error == null;
     final canDelete = allowDelete && installed && store.installed.length > 1;
 
+    // حفص وشعبة تشتركان في خطوط الصفحات: إن كانت إحداهما محمّلة فالأخرى
+    // لا تحتاج تحميلًا.
+    final sharesPages =
+        riwaya.usesPageFonts &&
+        riwayat.any(
+          (o) =>
+              o.usesPageFonts && o.id != riwaya.id && store.isInstalled(o.id),
+        );
+
     final String status;
     if (downloading) {
       status = 'جارٍ التحميل ${arabicDigits((dl.fraction * 100).floor())}٪';
     } else if (dl?.error != null) {
       status = 'انقطع التحميل، حاول مرة أخرى';
     } else if (installed) {
-      status = 'محمّلة · ${formatMb(riwaya.approxMb)}';
+      status = sharesPages
+          ? 'محمّلة · تشترك مع ${_partnerName(riwaya)} في الصفحات'
+          : 'محمّلة · ${formatMb(riwaya.approxMb)}';
+    } else if (sharesPages) {
+      status = 'لا تحتاج تحميلًا، تستخدم صفحات ${_partnerName(riwaya)}';
     } else {
       status = 'حجم التحميل ${formatMb(riwaya.approxMb)}';
     }
@@ -275,6 +288,9 @@ class RiwayaDownloadTile extends StatelessWidget {
       ),
     );
   }
+
+  static String _partnerName(RiwayaInfo r) =>
+      r.id == RiwayaId.hafs ? 'شعبة' : 'حفص';
 
   Future<void> _confirmDelete(BuildContext context, RiwayaStore store) async {
     final ok = await showDialog<bool>(

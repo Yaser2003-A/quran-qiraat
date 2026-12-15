@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quran_qiraat/data/mushaf_data.dart';
 import 'package:quran_qiraat/data/reading_progress.dart';
@@ -73,5 +76,22 @@ void main() {
     expect(progress.lastPageInSurah(2), 49);
     expect(progress.lastPageInSurah(3), 49);
     expect(progress.lastPageInSurah(4), isNull);
+  });
+
+  test('مواضع خلاف شعبة تشير إلى كلمات موجودة في صفحات حفص', () async {
+    final repo = await MushafRepository.load();
+    final locations = {
+      for (final p in repo.pages)
+        for (final l in p.lines)
+          for (final w in l.words) w.location,
+    };
+    final khilaf = jsonDecode(
+      await rootBundle.loadString('assets/data/khilaf_shouba.json'),
+    ) as Map<String, dynamic>;
+    expect(khilaf.length, greaterThan(600));
+    expect(locations.containsAll(khilaf.keys), isTrue);
+    // البقرة ٥١: «ٱتَّخَذتُّمُ» بالإدغام عند شعبة.
+    expect(khilaf['2:51:7']['h'], isNot(khilaf['2:51:7']['r']));
+    expect((khilaf['2:51:7']['r'] as String).contains('\u0630\u062a'), isTrue);
   });
 }

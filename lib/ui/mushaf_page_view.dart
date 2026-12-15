@@ -94,7 +94,7 @@ class _HafsPageBodyState extends State<_HafsPageBody> {
         }
         return _PageLines(
           page: widget.book.repo.page(widget.number),
-          repo: widget.book.repo,
+          book: widget.book,
         );
       },
     );
@@ -233,10 +233,12 @@ class _PageHeader extends StatelessWidget {
 }
 
 class _PageLines extends StatelessWidget {
-  const _PageLines({required this.page, required this.repo});
+  const _PageLines({required this.page, required this.book});
 
   final MushafPage page;
-  final MushafRepository repo;
+  final HafsBook book;
+
+  MushafRepository get repo => book.repo;
 
   /// الصفحتان الأولى والثانية مزخرفتان وأسطرهما متوسطة غير ممتدة.
   bool get _isOpeningPage => page.number <= 2;
@@ -273,22 +275,8 @@ class _PageLines extends StatelessWidget {
                     ? MainAxisAlignment.center
                     : MainAxisAlignment.spaceBetween,
                 children: [
-                  for (final w in l.words)
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: l.centered ? fontSize * 0.12 : 0,
-                      ),
-                      child: Text(
-                        w.glyph,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontFamily: family,
-                          fontSize: _isOpeningPage ? fontSize * 1.1 : fontSize,
-                          color: c.ink,
-                          height: 1,
-                        ),
-                      ),
-                    ),
+                  for (var i = 0; i < l.words.length; i++)
+                    _word(context, l.words, i, family, fontSize, l.centered),
                 ],
               );
           }
@@ -306,6 +294,127 @@ class _PageLines extends StatelessWidget {
       },
     );
   }
+}
+
+extension on _PageLines {
+  /// كلمة من خط الصفحة. موضع الخلاف يُلوَّن ويفتح بطاقة الخلاف عند لمسه.
+  /// رقم الآية يشارك آخر كلمة في موضعها، فلا يُلوَّن إلا الكلمة نفسها.
+  Widget _word(
+    BuildContext context,
+    List<MushafWord> words,
+    int i,
+    String family,
+    double fontSize,
+    bool centered,
+  ) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    final w = words[i];
+    final isWord = i == 0 || words[i - 1].location != w.location;
+    final khilaf = isWord ? book.khilaf[w.location] : null;
+    Widget text = Text(
+      w.glyph,
+      textDirection: TextDirection.rtl,
+      style: TextStyle(
+        fontFamily: family,
+        fontSize: _isOpeningPage ? fontSize * 1.1 : fontSize,
+        color: khilaf == null ? c.ink : c.khilaf,
+        height: 1,
+      ),
+    );
+    if (khilaf != null) {
+      text = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showKhilafSheet(context, book, w.location, khilaf),
+        child: text,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: centered ? fontSize * 0.12 : 0),
+      child: text,
+    );
+  }
+}
+
+/// بطاقة موضع الخلاف: الكلمة في حفص، وكيف تُقرأ في الرواية المعروضة.
+Future<void> showKhilafSheet(
+  BuildContext context,
+  HafsBook book,
+  String location,
+  Khilaf khilaf,
+) {
+  final parts = location.split(':').map(int.parse).toList();
+  final surah = book.surah(parts[0]);
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) {
+      final c = Theme.of(context).extension<MushafColors>()!;
+      Widget row(String label, String word, String font, Color color) =>
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 56,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: c.muted,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    word,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: font,
+                      fontSize: 30,
+                      height: 1.6,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'موضع خلاف',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: c.ink,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'سورة ${surah.name} · الآية ${arabicDigits(parts[1])}',
+                style: TextStyle(fontSize: 13, color: c.muted),
+              ),
+              const SizedBox(height: 14),
+              row(book.info.name, khilaf.riwaya, 'KFGQPCShouba', c.khilaf),
+              const SizedBox(height: 8),
+              row('حفص', khilaf.hafs, 'KFGQPCHafs', c.ink),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// شريط اسم السورة بإطار مزخرف بسيط.

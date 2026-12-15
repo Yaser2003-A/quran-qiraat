@@ -90,8 +90,16 @@ class RiwayaStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// حفص وشعبة تشتركان في خطوط الصفحات، فيُحفظ لكل منهما هل اختارها
+  /// المستخدم. حفص مختارة افتراضيًا لمن نزّل الخطوط قبل إضافة شعبة.
+  String _enabledKey(RiwayaId id) => 'enabled_${id.name}';
+  bool _enabled(RiwayaId id) =>
+      prefs.getBool(_enabledKey(id)) ?? id == RiwayaId.hafs;
+
   Future<bool> _hasFiles(RiwayaInfo r) async {
-    if (r.usesPageFonts) return (await hafsFonts.missingPages()).isEmpty;
+    if (r.usesPageFonts) {
+      return _enabled(r.id) && (await hafsFonts.missingPages()).isEmpty;
+    }
     return await _exists(r, 'data.json') && await _exists(r, 'font.ttf');
   }
 
@@ -116,6 +124,11 @@ class RiwayaStore extends ChangeNotifier {
         );
         missing = await hafsFonts.missingPages();
         if (missing.isNotEmpty) throw StateError('بقيت صفحات ناقصة');
+        if (prefs.getBool(_enabledKey(RiwayaId.hafs)) == null) {
+          // من يختار شعبة وحدها لا تظهر له حفص محمّلة.
+          await prefs.setBool(_enabledKey(RiwayaId.hafs), id == RiwayaId.hafs);
+        }
+        await prefs.setBool(_enabledKey(id), true);
       } else {
         // الخط صغير، فيُنزَّل أولًا، ثم النص الذي يمثل أغلب الحجم.
         final font = await _get('$kfgqpcDataBaseUrl/${r.fontFile}', (f) {
@@ -149,7 +162,12 @@ class RiwayaStore extends ChangeNotifier {
     _installed.remove(id);
     _books.remove(id);
     if (r.usesPageFonts) {
-      await hafsFonts.deleteAll();
+      await prefs.setBool(_enabledKey(id), false);
+      // تُحذف الخطوط فقط إن لم تبق رواية أخرى تحتاجها.
+      final stillNeeded = riwayat.any(
+        (o) => o.usesPageFonts && o.id != id && _installed.contains(o.id),
+      );
+      if (!stillNeeded) await hafsFonts.deleteAll();
     } else {
       await _deleteDir(r);
     }
@@ -185,7 +203,19 @@ class RiwayaStore extends ChangeNotifier {
 
   Future<MushafBook> _openBook(RiwayaId id) async {
     final r = riwayaInfo(id);
-    if (r.usesPageFonts) return HafsBook(hafsRepo, hafsFonts);
+    if (r.usesPageFonts) {
+      final khilaf = <String, Khilaf>{};
+      if (r.khilafAsset != null) {
+        final j = jsonDecode(
+          await rootBundle.loadString(r.khilafAsset!),
+        ) as Map<String, dynamic>;
+        j.forEach((loc, v) {
+          final m = v as Map<String, dynamic>;
+          khilaf[loc] = Khilaf(m['h'] as String, m['r'] as String);
+        });
+      }
+      return HafsBook(hafsRepo, hafsFonts, info: r, khilaf: khilaf);
+    }
 
     final family = 'RW_${id.name}';
     final fontBytes = await _read(r, 'font.ttf');

@@ -88,7 +88,9 @@ class _HomeShellState extends State<HomeShell> {
 
   RiwayaStore get _store => widget.store;
 
-  bool get _immersive => _tab == 0 && !_barsVisible;
+  /// شريط حالة الجوال يبقى مخفيًا في المصحف حتى عند ظهور الشريط السفلي، لأن
+  /// ظهوره يغيّر المساحة المتاحة فتتحرك الصفحة. الشريط السفلي يطفو فوقها.
+  bool get _immersive => _tab == 0;
 
   void _applySystemBars() {
     SystemChrome.setEnabledSystemUIMode(
@@ -104,15 +106,10 @@ class _HomeShellState extends State<HomeShell> {
     _applySystemBars();
   }
 
-  void _toggleBars() {
-    setState(() => _barsVisible = !_barsVisible);
-    _applySystemBars();
-  }
+  void _toggleBars() => setState(() => _barsVisible = !_barsVisible);
 
   void _hideBars() {
-    if (!_barsVisible) return;
-    setState(() => _barsVisible = false);
-    _applySystemBars();
+    if (_barsVisible) setState(() => _barsVisible = false);
   }
 
   void _openPage(int page) {
