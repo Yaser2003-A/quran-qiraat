@@ -37,20 +37,23 @@ class QiraatApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return RiwayaScope(
       store: store,
-      child: ListenableBuilder(
-        listenable: settings,
-        builder: (context, _) => MaterialApp(
-          title: 'القراءات العشر',
-          debugShowCheckedModeBanner: false,
-          locale: const Locale('ar'),
-          supportedLocales: const [Locale('ar')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
-          themeMode: settings.themeMode,
-          home: StartupGate(
-            store: store,
-            home: HomeShell(store: store, settings: settings),
+      child: SettingsScope(
+        settings: settings,
+        child: ListenableBuilder(
+          listenable: settings,
+          builder: (context, _) => MaterialApp(
+            title: 'القراءات العشر',
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: buildTheme(Brightness.light),
+            darkTheme: buildTheme(Brightness.dark),
+            themeMode: settings.themeMode,
+            home: StartupGate(
+              store: store,
+              home: HomeShell(store: store, settings: settings),
+            ),
           ),
         ),
       ),

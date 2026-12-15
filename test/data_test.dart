@@ -2,8 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quran_qiraat/data/mushaf_book.dart';
 import 'package:quran_qiraat/data/mushaf_data.dart';
+import 'package:quran_qiraat/data/page_fonts.dart';
 import 'package:quran_qiraat/data/reading_progress.dart';
+import 'package:quran_qiraat/data/riwaya.dart';
+import 'package:quran_qiraat/data/riwaya_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -78,20 +82,54 @@ void main() {
     expect(progress.lastPageInSurah(4), isNull);
   });
 
-  test('مواضع خلاف شعبة تشير إلى كلمات موجودة في صفحات حفص', () async {
+  test('مواضع الخلاف تشير إلى كلمات موجودة في صفحات حفص', () async {
     final repo = await MushafRepository.load();
     final locations = {
       for (final p in repo.pages)
         for (final l in p.lines)
           for (final w in l.words) w.location,
     };
-    final khilaf = jsonDecode(
-      await rootBundle.loadString('assets/data/khilaf_shouba.json'),
-    ) as Map<String, dynamic>;
-    expect(khilaf.length, greaterThan(600));
+    final khilaf = Khilaf.fromJson(
+      jsonDecode(await rootBundle.loadString(RiwayaStore.khilafAsset))
+          as Map<String, dynamic>,
+    );
+    expect(khilaf.length, greaterThan(10000));
     expect(locations.containsAll(khilaf.keys), isTrue);
-    // البقرة ٥١: «ٱتَّخَذتُّمُ» بالإدغام عند شعبة.
-    expect(khilaf['2:51:7']['h'], isNot(khilaf['2:51:7']['r']));
-    expect((khilaf['2:51:7']['r'] as String).contains('\u0630\u062a'), isTrue);
+    // الروايات الخمس كلها لها مواضع خلاف.
+    for (final id in RiwayaId.values.where((r) => r != RiwayaId.hafs)) {
+      expect(
+        khilaf.values.where((k) => k.readings.containsKey(id)).length,
+        greaterThan(500),
+        reason: id.name,
+      );
+    }
+    // البقرة ٥١: «ٱتَّخَذتُّمُ» بالإدغام عند شعبة، وهو من الأصول.
+    final shouba = khilaf['2:51:7']!.readings[RiwayaId.shouba]!;
+    expect(shouba.text.contains('\u0630\u062a'), isTrue);
+    expect(shouba.reason, contains('إدغام الذال في التاء'));
+    // «وعدنا» فرش عند أبي عمرو (البقرة ٥١، الكلمة ٢).
+    final doori = khilaf['2:51:2']!.readings[RiwayaId.doori]!;
+    expect(doori.isFarsh, isTrue);
+    expect(doori.reason, 'بحذف الألف');
   });
+
+  test(
+    'الرواية المعروضة تلوّن مواضعها، وحفص تلوّن ما يخالفها فيه غيرها',
+    () async {
+      final repo = await MushafRepository.load();
+      const k = Khilaf('وَعَدۡنَا', {
+        RiwayaId.doori: KhilafReading('وَعَدۡنَا', 'بحذف الألف', isFarsh: true),
+      });
+      MushafBook book(RiwayaId id) => MushafBook(
+        repo,
+        PageFonts(),
+        info: riwayaInfo(id),
+        khilaf: {'2:51:2': k},
+      );
+      expect(book(RiwayaId.doori).readingAt('2:51:2')?.isFarsh, isTrue);
+      expect(book(RiwayaId.warsh).readingAt('2:51:2'), isNull);
+      expect(book(RiwayaId.hafs).readingAt('2:51:2'), isNotNull);
+      expect(book(RiwayaId.hafs).readingAt('1:1:1'), isNull);
+    },
+  );
 }

@@ -35,6 +35,7 @@ class MushafColors extends ThemeExtension<MushafColors> {
     required this.border,
     required this.surface,
     required this.khilaf,
+    required this.usul,
   });
 
   final Color page;
@@ -48,6 +49,9 @@ class MushafColors extends ThemeExtension<MushafColors> {
   /// لون الكلمات التي تخالف فيها الرواية حفصًا.
   final Color khilaf;
 
+  /// مواضع الأصول: لون أهدأ من الفرش حتى لا تزدحم الصفحة.
+  final Color usul;
+
   static const light = MushafColors(
     page: AppColors.page,
     ink: Color(0xFF1A1A1A),
@@ -57,6 +61,7 @@ class MushafColors extends ThemeExtension<MushafColors> {
     border: AppColors.border,
     surface: AppColors.surface,
     khilaf: Color(0xFFB3261E),
+    usul: Color(0xFF1F6FA8),
   );
 
   static const dark = MushafColors(
@@ -68,6 +73,7 @@ class MushafColors extends ThemeExtension<MushafColors> {
     border: AppColors.darkBorder,
     surface: AppColors.darkSurface,
     khilaf: Color(0xFFFF8A80),
+    usul: Color(0xFF8CC4F0),
   );
 
   @override

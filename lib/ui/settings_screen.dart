@@ -53,6 +53,39 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 28),
             Text(
+              'مواضع الخلاف',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.muted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'الفرش (كلمات يتغير لفظها) يُلوَّن دائمًا بالأحمر. '
+              'والأصول (الإمالة والإدغام والنقل والهمز...) تُلوَّن بالأزرق إن شئت.',
+              style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final (value, label) in const [
+                  (true, 'إظهار الأصول'),
+                  (false, 'الفرش فقط'),
+                ]) ...[
+                  Expanded(
+                    child: AppToggleButton(
+                      label: label,
+                      selected: settings.showUsul == value,
+                      onTap: () => settings.setShowUsul(value),
+                    ),
+                  ),
+                  if (value) const SizedBox(width: 8),
+                ],
+              ],
+            ),
+            const SizedBox(height: 28),
+            Text(
               'الروايات',
               style: TextStyle(
                 fontSize: 13,

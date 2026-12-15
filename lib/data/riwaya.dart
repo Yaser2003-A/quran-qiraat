@@ -9,10 +9,7 @@ class RiwayaInfo {
     required this.name,
     required this.fullName,
     required this.color,
-    required this.approxMb,
-    this.dataFile,
-    this.fontFile,
-    this.khilafAsset,
+    required this.fontFamily,
   });
 
   final RiwayaId id;
@@ -24,26 +21,13 @@ class RiwayaInfo {
   final String fullName;
   final Color color;
 
-  /// حجم التنزيل التقريبي بالميجابايت.
-  final double approxMb;
-
-  /// مسار ملف النص وملف الخط في مستودع بيانات المجمع. حفص لا تحتاجهما
-  /// لأنها تُعرض بخطوط الصفحات.
-  final String? dataFile;
-  final String? fontFile;
-
-  /// للروايات المعروضة على صفحات حفص: ملف مواضع الخلاف مع حفص.
-  final String? khilafAsset;
-
-  /// تُعرض على صفحات حفص بخطوط الصفحات: حفص، وشعبة مع تلوين مواضع الخلاف.
-  bool get usesPageFonts => id == RiwayaId.hafs || khilafAsset != null;
+  /// خط المجمع النصي للرواية، لكتابة كلمتها في بطاقة الخلاف.
+  final String fontFamily;
 }
 
-/// بيانات المجمع (النص بالرسم العثماني، ورقم الصفحة والسطر لكل آية، والخط) من
-/// نسخة مفتوحة على GitHub لملفات https://qurancomplex.gov.sa/techquran/dev/
-/// مثبّتة على إصدار محدد حتى لا تتغير البيانات دون علمنا.
-const kfgqpcDataBaseUrl =
-    'https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/281dbbe8eed1370daa5a023b6cd81655cbfd6473';
+/// كل الروايات تُعرض على صفحات حفص بخطوط الصفحات (نحو ١٩٨ ميجابايت تُنزَّل
+/// مرة واحدة)، وتُلوَّن الكلمات التي تخالف فيها الرواية المختارة حفصًا.
+const pageFontsApproxMb = 198;
 
 const riwayat = <RiwayaInfo>[
   RiwayaInfo(
@@ -51,53 +35,42 @@ const riwayat = <RiwayaInfo>[
     name: 'حفص',
     fullName: 'حفص عن عاصم',
     color: Color(0xFF0E5E5B),
-    approxMb: 198,
+    fontFamily: 'KFGQPCHafs',
   ),
   RiwayaInfo(
     id: RiwayaId.shouba,
     name: 'شعبة',
     fullName: 'شعبة عن عاصم',
     color: Color(0xFF4C6B2F),
-    approxMb: 198,
-    // شعبة وحفص كلاهما عن عاصم بالعدّ الكوفي ورسم واحد، فتُعرض شعبة على
-    // صفحات حفص نفسها وتُلوَّن الكلمات التي تخالف فيها حفصًا.
-    khilafAsset: 'assets/data/khilaf_shouba.json',
+    fontFamily: 'KFGQPCShouba',
   ),
   RiwayaInfo(
     id: RiwayaId.warsh,
     name: 'ورش',
     fullName: 'ورش عن نافع',
     color: Color(0xFF9A4A1C),
-    approxMb: 2.9,
-    dataFile: 'warsh/data/warshData_v10.json',
-    fontFile: 'warsh/font/warsh.10.ttf',
+    fontFamily: 'KFGQPCWarsh',
   ),
   RiwayaInfo(
     id: RiwayaId.qaloon,
     name: 'قالون',
     fullName: 'قالون عن نافع',
     color: Color(0xFF7A3E6B),
-    approxMb: 2.9,
-    dataFile: 'qaloon/data/QaloonData_v10.json',
-    fontFile: 'qaloon/font/qaloon.10.ttf',
+    fontFamily: 'KFGQPCQaloon',
   ),
   RiwayaInfo(
     id: RiwayaId.doori,
     name: 'الدوري',
     fullName: 'الدوري عن أبي عمرو',
     color: Color(0xFF2B5FA8),
-    approxMb: 2.9,
-    dataFile: 'doori/data/DooriData_v09.json',
-    fontFile: 'doori/font/doori.9.ttf',
+    fontFamily: 'KFGQPCDoori',
   ),
   RiwayaInfo(
     id: RiwayaId.soosi,
     name: 'السوسي',
     fullName: 'السوسي عن أبي عمرو',
     color: Color(0xFF6B5A1E),
-    approxMb: 2.9,
-    dataFile: 'soosi/data/SoosiData09.json',
-    fontFile: 'soosi/font/soosi.9.ttf',
+    fontFamily: 'KFGQPCSoosi',
   ),
 ];
 

@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/mushaf_data.dart';
 import '../data/mushaf_book.dart';
 import '../data/page_fonts.dart';
-import '../data/text_layout.dart';
+import '../data/riwaya.dart';
+import '../data/settings.dart';
 import '../theme.dart';
 import 'riwaya_sheet.dart';
 
@@ -48,10 +49,7 @@ class MushafPageView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Expanded(
-                child: switch (b) {
-                  HafsBook() => _HafsPageBody(book: b, number: number),
-                  TextRiwayaBook() => _TextPageLines(book: b, number: number),
-                },
+                child: _HafsPageBody(book: b, number: number),
               ),
               const SizedBox(height: 6),
               Row(
@@ -72,7 +70,7 @@ class MushafPageView extends StatelessWidget {
 class _HafsPageBody extends StatefulWidget {
   const _HafsPageBody({required this.book, required this.number});
 
-  final HafsBook book;
+  final MushafBook book;
   final int number;
 
   @override
@@ -95,108 +93,6 @@ class _HafsPageBodyState extends State<_HafsPageBody> {
         return _PageLines(
           page: widget.book.repo.page(widget.number),
           book: widget.book,
-        );
-      },
-    );
-  }
-}
-
-/// صفحة رواية نصية: كل سطر ممتد بعرض الصفحة بتوزيع المسافات بين كلماته.
-class _TextPageLines extends StatelessWidget {
-  const _TextPageLines({required this.book, required this.number});
-
-  final TextRiwayaBook book;
-  final int number;
-
-  bool get _isOpeningPage => number <= 2;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).extension<MushafColors>()!;
-    final lines = book.layout.page(number);
-    // حجم الخط يُضبط على أطول سطر في الصفحة، فتمتد البقية بتوزيع المسافات.
-    final widest = lines.fold<double>(0, (m, l) => l.width > m ? l.width : m);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final slot = box.maxHeight / 15;
-        // حجم الخط بحيث يملأ أطول سطر في الصفحة عرضها.
-        final byWidth = widest == 0 ? slot : 98 * box.maxWidth / widest;
-        final fontSize = byWidth.clamp(
-          10.0,
-          slot * (_isOpeningPage ? 0.62 : 0.66),
-        );
-
-        Widget line(TextLine l) {
-          switch (l.type) {
-            case null:
-              return const SizedBox.shrink();
-            case LineType.surahHeader:
-              return SurahHeader(name: book.surah(l.surah!).name, height: slot);
-            case LineType.basmala:
-              return Center(
-                child: Text(
-                  _basmala,
-                  style: TextStyle(
-                    fontFamily: 'KFGQPCHafs',
-                    fontSize: fontSize * 0.95,
-                    color: c.ink,
-                  ),
-                ),
-              );
-            case LineType.text:
-              // السطر القصير جدًا (كآخر سطر في بعض السور) يُوسَّط بدل مدّ فراغاته.
-              final centered =
-                  _isOpeningPage ||
-                  l.words.length == 1 ||
-                  l.width < widest * 0.6;
-              final words = [
-                for (final w in l.words)
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: centered ? fontSize * 0.1 : 0,
-                    ),
-                    child: Text(
-                      w,
-                      textDirection: TextDirection.rtl,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontFamily: book.fontFamily,
-                        fontSize: fontSize,
-                        color: c.ink,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-              ];
-              final natural =
-                  l.width * fontSize / 100 +
-                  (centered ? l.words.length * fontSize * 0.2 : 0);
-              if (natural <= box.maxWidth * 0.99) {
-                return Row(
-                  mainAxisAlignment: centered
-                      ? MainAxisAlignment.center
-                      : MainAxisAlignment.spaceBetween,
-                  children: words,
-                );
-              }
-              // سطر أطول من الصفحة: يُصغَّر ليملأ العرض تمامًا.
-              return FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(mainAxisSize: MainAxisSize.min, children: words),
-              );
-          }
-        }
-
-        final shown = _isOpeningPage
-            ? lines.where((l) => l.type != null).toList()
-            : lines;
-        return Column(
-          mainAxisAlignment: _isOpeningPage
-              ? MainAxisAlignment.center
-              : MainAxisAlignment.start,
-          children: [
-            for (final l in shown) SizedBox(height: slot, child: line(l)),
-          ],
         );
       },
     );
@@ -236,7 +132,7 @@ class _PageLines extends StatelessWidget {
   const _PageLines({required this.page, required this.book});
 
   final MushafPage page;
-  final HafsBook book;
+  final MushafBook book;
 
   MushafRepository get repo => book.repo;
 
@@ -310,21 +206,33 @@ extension on _PageLines {
     final c = Theme.of(context).extension<MushafColors>()!;
     final w = words[i];
     final isWord = i == 0 || words[i - 1].location != w.location;
-    final khilaf = isWord ? book.khilaf[w.location] : null;
+    final reading = isWord ? book.readingAt(w.location) : null;
+    final shown =
+        reading != null &&
+        (reading.isFarsh || SettingsScope.of(context).showUsul);
     Widget text = Text(
       w.glyph,
       textDirection: TextDirection.rtl,
       style: TextStyle(
         fontFamily: family,
         fontSize: _isOpeningPage ? fontSize * 1.1 : fontSize,
-        color: khilaf == null ? c.ink : c.khilaf,
+        color: !shown
+            ? c.ink
+            : reading.isFarsh
+            ? c.khilaf
+            : c.usul,
         height: 1,
       ),
     );
-    if (khilaf != null) {
+    if (shown) {
       text = GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showKhilafSheet(context, book, w.location, khilaf),
+        onTap: () => showKhilafSheet(
+          context,
+          book,
+          w.location,
+          book.khilaf[w.location]!,
+        ),
         child: text,
       );
     }
@@ -335,111 +243,142 @@ extension on _PageLines {
   }
 }
 
-/// بطاقة موضع الخلاف: الكلمة في حفص، وكيف تُقرأ في الرواية المعروضة.
+/// بطاقة موضع الخلاف: وجه الرواية المعروضة، ثم الكلمة في كل رواية.
 Future<void> showKhilafSheet(
   BuildContext context,
-  HafsBook book,
+  MushafBook book,
   String location,
   Khilaf khilaf,
 ) {
   final parts = location.split(':').map(int.parse).toList();
   final surah = book.surah(parts[0]);
+  final current = khilaf.readings[book.info.id];
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    // يتسع لمحتواه كاملًا على الشاشات الصغيرة.
+    // يتسع لمحتواه كاملًا، ويُمرَّر على الشاشات الصغيرة.
     isScrollControlled: true,
     builder: (context) {
       final c = Theme.of(context).extension<MushafColors>()!;
-      Widget row(String label, String word, String font, Color color) =>
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(12),
+
+      Widget row(RiwayaInfo r) {
+        final reading = khilaf.readings[r.id];
+        final differs = reading != null;
+        final color = !differs
+            ? c.ink
+            : reading.isFarsh
+            ? c.khilaf
+            : c.usul;
+        final selected = r.id == book.info.id;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border.all(
+              color: selected ? AppColors.primary : c.border,
+              width: selected ? 1.5 : 1,
             ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 56,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: c.muted,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    word,
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontFamily: font,
-                      fontSize: 30,
-                      height: 1.6,
-                      color: color,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
             children: [
-              Text(
-                'موضع خلاف',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: c.ink,
+              SizedBox(
+                width: 64,
+                child: Text(
+                  r.name,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: c.muted,
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'سورة ${surah.name} · الآية ${arabicDigits(parts[1])}',
-                style: TextStyle(fontSize: 13, color: c.muted),
-              ),
-              if (khilaf.reason.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.khilaf.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'قرأ ${book.info.name} ',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: c.khilaf,
-                          ),
-                        ),
-                        TextSpan(text: khilaf.reason),
-                      ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      reading?.text ?? khilaf.hafs,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontFamily: differs ? r.fontFamily : 'KFGQPCHafs',
+                        fontSize: 26,
+                        height: 1.6,
+                        color: color,
+                      ),
                     ),
-                    style: TextStyle(fontSize: 15, height: 1.6, color: c.ink),
+                    Text(
+                      !differs
+                          ? 'كحفص'
+                          : reading.reason.isEmpty
+                          ? (reading.isFarsh ? 'فرش' : 'أصول')
+                          : reading.reason,
+                      style: TextStyle(fontSize: 12.5, color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'موضع خلاف',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'سورة ${surah.name} · الآية ${arabicDigits(parts[1])}',
+                  style: TextStyle(fontSize: 13, color: c.muted),
+                ),
+                if (current != null && current.reason.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.khilaf.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'قرأ ${book.info.name} ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: c.khilaf,
+                            ),
+                          ),
+                          TextSpan(text: current.reason),
+                        ],
+                      ),
+                      style: TextStyle(fontSize: 15, height: 1.6, color: c.ink),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                for (final r in riwayat) ...[row(r), const SizedBox(height: 8)],
               ],
-              const SizedBox(height: 10),
-              row(book.info.name, khilaf.riwaya, 'KFGQPCShouba', c.khilaf),
-              const SizedBox(height: 8),
-              row('حفص', khilaf.hafs, 'KFGQPCHafs', c.ink),
-            ],
+            ),
           ),
         ),
       );

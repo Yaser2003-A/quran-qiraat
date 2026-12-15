@@ -1,7 +1,7 @@
 name: quran_qiraat
 description: "تطبيق القراءات العشر: مصحف بصفحات المدينة مع تمييز الخلاف بين الروايات."
 publish_to: 'none'
-version: 0.4.0+4
+version: 0.5.0+5
 
 environment:
   sdk: ^3.14.3
@@ -39,6 +39,18 @@ flutter:
     - family: KFGQPCShouba
       fonts:
         - asset: assets/fonts/KFGQPC-Shouba.ttf
+    - family: KFGQPCWarsh
+      fonts:
+        - asset: assets/fonts/KFGQPC-Warsh.ttf
+    - family: KFGQPCQaloon
+      fonts:
+        - asset: assets/fonts/KFGQPC-Qaloon.ttf
+    - family: KFGQPCDoori
+      fonts:
+        - asset: assets/fonts/KFGQPC-Doori.ttf
+    - family: KFGQPCSoosi
+      fonts:
+        - asset: assets/fonts/KFGQPC-Soosi.ttf
 
 flutter_native_splash:
   color: "#F6F1E7"

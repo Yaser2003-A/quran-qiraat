@@ -33,11 +33,9 @@ class _MushafScreenState extends State<MushafScreen> {
     final number = index + 1;
     widget.progress.recordPage(number, widget.book.surahsOn(number));
     final book = widget.book;
-    if (book is HafsBook) {
-      // تحميل خط الصفحتين المجاورتين مسبقًا ليكون التقليب سلسًا.
-      for (final n in [number - 1, number + 1]) {
-        if (n >= 1 && n <= book.pageCount) book.fonts.ensureLoaded(n).ignore();
-      }
+    // تحميل خط الصفحتين المجاورتين مسبقًا ليكون التقليب سلسًا.
+    for (final n in [number - 1, number + 1]) {
+      if (n >= 1 && n <= book.pageCount) book.fonts.ensureLoaded(n).ignore();
     }
   }
 

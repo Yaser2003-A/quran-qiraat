@@ -184,14 +184,11 @@ class RiwayaDownloadTile extends StatelessWidget {
     final downloading = dl != null && dl.error == null;
     final canDelete = allowDelete && installed && store.installed.length > 1;
 
-    // حفص وشعبة تشتركان في خطوط الصفحات: إن كانت إحداهما محمّلة فالأخرى
+    // الروايات كلها تُعرض على صفحات حفص، فإن كانت إحداها محمّلة فالبقية
     // لا تحتاج تحميلًا.
-    final sharesPages =
-        riwaya.usesPageFonts &&
-        riwayat.any(
-          (o) =>
-              o.usesPageFonts && o.id != riwaya.id && store.isInstalled(o.id),
-        );
+    final sharesPages = riwayat.any(
+      (o) => o.id != riwaya.id && store.isInstalled(o.id),
+    );
 
     final String status;
     if (downloading) {
@@ -199,13 +196,11 @@ class RiwayaDownloadTile extends StatelessWidget {
     } else if (dl?.error != null) {
       status = 'انقطع التحميل، حاول مرة أخرى';
     } else if (installed) {
-      status = sharesPages
-          ? 'محمّلة · تشترك مع ${_partnerName(riwaya)} في الصفحات'
-          : 'محمّلة · ${formatMb(riwaya.approxMb)}';
+      status = 'محمّلة';
     } else if (sharesPages) {
-      status = 'لا تحتاج تحميلًا، تستخدم صفحات ${_partnerName(riwaya)}';
+      status = 'لا تحتاج تحميلًا، صفحات المصحف محمّلة';
     } else {
-      status = 'حجم التحميل ${formatMb(riwaya.approxMb)}';
+      status = 'حجم التحميل ${formatMb(pageFontsApproxMb.toDouble())}';
     }
 
     Widget action;
@@ -289,17 +284,14 @@ class RiwayaDownloadTile extends StatelessWidget {
     );
   }
 
-  static String _partnerName(RiwayaInfo r) =>
-      r.id == RiwayaId.hafs ? 'شعبة' : 'حفص';
-
   Future<void> _confirmDelete(BuildContext context, RiwayaStore store) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('حذف رواية ${riwaya.name}؟'),
-        content: Text(
-          'ستُحذف ملفاتها من جهازك (${formatMb(riwaya.approxMb)}) '
-          'ويمكنك تحميلها مرة أخرى متى شئت.',
+        content: const Text(
+          'ستُزال من رواياتك، ويمكنك إضافتها مرة أخرى متى شئت. '
+          'صفحات المصحف تبقى على جهازك لأن الروايات الأخرى تستخدمها.',
         ),
         actions: [
           TextButton(

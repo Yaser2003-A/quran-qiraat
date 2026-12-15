@@ -1,109 +1,76 @@
 import 'mushaf_data.dart';
 import 'page_fonts.dart';
 import 'riwaya.dart';
-import 'text_layout.dart';
 
-/// مصحف رواية واحدة: صفحاته وسوره، بصرف النظر عن طريقة رسمه.
-sealed class MushafBook {
-  RiwayaInfo get info;
-  List<Surah> get surahs;
-  int get pageCount;
+/// قراءة رواية في موضع خلاف.
+class KhilafReading {
+  const KhilafReading(this.text, this.reason, {required this.isFarsh});
 
-  Surah surah(int number) => surahs[number - 1];
-  int juzOf(int page);
+  /// الكلمة كما في مصحف الرواية.
+  final String text;
 
-  /// السورة المكتوبة في ترويسة الصفحة.
-  int headerSurahOf(int page);
-
-  /// السور التي تظهر كلماتها في الصفحة.
-  Set<int> surahsOn(int page);
-}
-
-/// موضع خلاف: الكلمة في حفص، وما يقابلها في الرواية المعروضة.
-class Khilaf {
-  const Khilaf(this.hafs, this.riwaya, [this.reason = '']);
-  final String hafs;
-  final String riwaya;
-
-  /// وجه الخلاف، مثل «إدغام الذال في التاء». قد يكون فارغًا.
+  /// وجه الخلاف، مثل «بإدغام الذال في التاء». قد يكون فارغًا.
   final String reason;
+
+  /// فرش (كلمة يتغير لفظها) أو أصول (قاعدة مطّردة كالإمالة والإدغام).
+  final bool isFarsh;
 }
 
-/// صفحات حفص المطابقة للمطبوع بخط مستقل لكل صفحة. تُعرض عليها أيضًا شعبة،
-/// مع [khilaf] لتلوين الكلمات التي تخالف فيها حفصًا (المفتاح سورة:آية:كلمة).
-class HafsBook extends MushafBook {
-  HafsBook(this.repo, this.fonts, {RiwayaInfo? info, this.khilaf = const {}})
-    : info = info ?? riwayaInfo(RiwayaId.hafs);
+/// موضع خلاف: الكلمة في حفص، وقراءة كل رواية تخالفها فيه.
+class Khilaf {
+  const Khilaf(this.hafs, this.readings);
+  final String hafs;
+  final Map<RiwayaId, KhilafReading> readings;
+
+  bool get hasFarsh => readings.values.any((r) => r.isFarsh);
+
+  static Map<String, Khilaf> fromJson(Map<String, dynamic> json) => {
+    for (final e in json.entries)
+      e.key: Khilaf(e.value['h'] as String, {
+        for (final r in (e.value['v'] as Map<String, dynamic>).entries)
+          RiwayaId.values.byName(r.key): KhilafReading(
+            (r.value as List)[0] as String,
+            (r.value as List)[1] as String,
+            isFarsh: (r.value as List)[2] == 'f',
+          ),
+      }),
+  };
+}
+
+/// مصحف رواية: صفحات حفص المطابقة للمطبوع بخط مستقل لكل صفحة، مع مواضع
+/// الخلاف بين الروايات (المفتاح سورة:آية:كلمة) لتلوين كلمات الرواية [info].
+class MushafBook {
+  MushafBook(
+    this.repo,
+    this.fonts, {
+    required this.info,
+    this.khilaf = const {},
+  });
 
   final MushafRepository repo;
   final PageFonts fonts;
+  final RiwayaInfo info;
   final Map<String, Khilaf> khilaf;
 
-  @override
-  final RiwayaInfo info;
-  @override
   List<Surah> get surahs => repo.surahs;
-  @override
   int get pageCount => kHafsPageCount;
-  @override
+  Surah surah(int number) => surahs[number - 1];
   int juzOf(int page) => repo.page(page).juz;
-  @override
+
+  /// السورة المكتوبة في ترويسة الصفحة.
   int headerSurahOf(int page) => repo.page(page).headerSurah;
-  @override
+
+  /// السور التي تظهر كلماتها في الصفحة.
   Set<int> surahsOn(int page) => repo.page(page).surahs;
-}
 
-/// بقية الروايات: نص المجمع بخط الرواية، موزعًا على ١٥ سطرًا في كل صفحة.
-class TextRiwayaBook extends MushafBook {
-  TextRiwayaBook(this.info, this.layout, this.surahs, this.fontFamily);
-
-  @override
-  final RiwayaInfo info;
-  final TextLayout layout;
-  @override
-  final List<Surah> surahs;
-  final String fontFamily;
-
-  @override
-  int get pageCount => layout.pageCount;
-  @override
-  int juzOf(int page) => layout.juzOfPage[page - 1];
-
-  @override
-  int headerSurahOf(int page) {
-    for (final l in layout.page(page)) {
-      if (l.type == LineType.text) return l.surah!;
-    }
-    return 1;
-  }
-
-  @override
-  Set<int> surahsOn(int page) => {
-    for (final l in layout.page(page))
-      if (l.words.isNotEmpty) l.surah!,
-  };
-
-  /// يبني فهرس السور من الصفحات: اسم السورة ونوعها من بيانات حفص، وعدد
-  /// الآيات وصفحة البداية والنهاية من مصحف الرواية نفسها.
-  static List<Surah> surahsFrom(List<RiwayaAyah> ayahs, List<Surah> names) {
-    final start = <int, int>{};
-    final end = <int, int>{};
-    final count = <int, int>{};
-    for (final a in ayahs) {
-      start.putIfAbsent(a.surah, () => a.startLine ~/ linesPerPage + 1);
-      end[a.surah] = a.endLine ~/ linesPerPage + 1;
-      count[a.surah] = (count[a.surah] ?? 0) + 1;
-    }
-    return [
-      for (final s in names)
-        Surah(
-          number: s.number,
-          name: s.name,
-          startPage: start[s.number]!,
-          endPage: end[s.number]!,
-          ayahCount: count[s.number]!,
-          isMadani: s.isMadani,
-        ),
-    ];
+  /// قراءة الرواية المعروضة في الموضع إن خالفت حفصًا. في حفص نفسها يُعدّ
+  /// الموضع خلافًا إن خالفتها أي رواية.
+  KhilafReading? readingAt(String location) {
+    final k = khilaf[location];
+    if (k == null) return null;
+    if (info.id != RiwayaId.hafs) return k.readings[info.id];
+    if (k.readings.isEmpty) return null;
+    final farsh = k.readings.values.where((r) => r.isFarsh);
+    return farsh.isNotEmpty ? farsh.first : k.readings.values.first;
   }
 }
