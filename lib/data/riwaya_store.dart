@@ -211,7 +211,11 @@ class RiwayaStore extends ChangeNotifier {
         ) as Map<String, dynamic>;
         j.forEach((loc, v) {
           final m = v as Map<String, dynamic>;
-          khilaf[loc] = Khilaf(m['h'] as String, m['r'] as String);
+          khilaf[loc] = Khilaf(
+            m['h'] as String,
+            m['r'] as String,
+            (m['w'] as String?) ?? '',
+          );
         });
       }
       return HafsBook(hafsRepo, hafsFonts, info: r, khilaf: khilaf);

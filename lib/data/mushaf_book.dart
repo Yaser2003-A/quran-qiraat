@@ -21,9 +21,12 @@ sealed class MushafBook {
 
 /// موضع خلاف: الكلمة في حفص، وما يقابلها في الرواية المعروضة.
 class Khilaf {
-  const Khilaf(this.hafs, this.riwaya);
+  const Khilaf(this.hafs, this.riwaya, [this.reason = '']);
   final String hafs;
   final String riwaya;
+
+  /// وجه الخلاف، مثل «إدغام الذال في التاء». قد يكون فارغًا.
+  final String reason;
 }
 
 /// صفحات حفص المطابقة للمطبوع بخط مستقل لكل صفحة. تُعرض عليها أيضًا شعبة،

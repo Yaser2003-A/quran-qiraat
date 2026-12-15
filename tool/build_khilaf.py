@@ -8,8 +8,12 @@
 """
 import difflib
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+from khilaf_reason import OVERRIDES, reason  # noqa: E402
 
 root, other_path, out_path = sys.argv[1:4]
 hafs = json.load(open(f'{root}/hafs/data/hafsData_v18.json', encoding='utf-8'))
@@ -48,13 +52,21 @@ for h, o in zip(hafs, other):
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == 'equal':
             continue
-        # كلمات حفص المختلفة، مع ما يقابلها في الرواية الأخرى.
-        theirs = ' '.join(ow[j1:j2])
-        for i in range(i1, max(i2, i1 + 1)):
+        # فرق في الفصل بين الكلمات فقط (مثل «ومالي» و«وما لي») ليس خلافًا.
+        if ''.join(norm_h[i1:i2]) == ''.join(norm_o[j1:j2]):
+            continue
+        pairwise = (i2 - i1) == (j2 - j1)
+        for k in range(i2 - i1):
+            i = i1 + k
+            mine = hw[i]
+            theirs = ow[j1 + k] if pairwise else ' '.join(ow[j1:j2])
+            if pairwise and NOISE.sub('', mine) == NOISE.sub('', theirs):
+                continue
             # تقسيم الكلمات في بيانات المجمع قد يختلف بكلمة عن صفحات حفص في
             # سبع آيات، فيُحصر الرقم في عدد كلمات الآية هناك.
-            w = min(i, n - 1) + 1
-            out[f'{s}:{a}:{w}'] = {'h': ' '.join(hw[i1:i2]), 'r': theirs}
+            loc = f'{s}:{a}:{min(i, n - 1) + 1}'
+            why = OVERRIDES.get(loc) or (reason(mine, theirs) if pairwise else None)
+            out[loc] = {'h': mine, 'r': theirs, 'w': why or ''}
 
 json.dump(out, open(out_path, 'w', encoding='utf-8'), ensure_ascii=False,
           separators=(',', ':'), sort_keys=False)

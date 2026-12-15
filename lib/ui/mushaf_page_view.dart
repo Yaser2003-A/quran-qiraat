@@ -347,6 +347,8 @@ Future<void> showKhilafSheet(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    // يتسع لمحتواه كاملًا على الشاشات الصغيرة.
+    isScrollControlled: true,
     builder: (context) {
       final c = Theme.of(context).extension<MushafColors>()!;
       Widget row(String label, String word, String font, Color color) =>
@@ -405,7 +407,35 @@ Future<void> showKhilafSheet(
                 'سورة ${surah.name} · الآية ${arabicDigits(parts[1])}',
                 style: TextStyle(fontSize: 13, color: c.muted),
               ),
-              const SizedBox(height: 14),
+              if (khilaf.reason.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.khilaf.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'قرأ ${book.info.name} ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: c.khilaf,
+                          ),
+                        ),
+                        TextSpan(text: khilaf.reason),
+                      ],
+                    ),
+                    style: TextStyle(fontSize: 15, height: 1.6, color: c.ink),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
               row(book.info.name, khilaf.riwaya, 'KFGQPCShouba', c.khilaf),
               const SizedBox(height: 8),
               row('حفص', khilaf.hafs, 'KFGQPCHafs', c.ink),
