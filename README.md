@@ -26,7 +26,7 @@ flutter test
 | خطوط الصفحات QCF V2 | مجمع الملك فهد، عبر [quran.com-frontend-next](https://github.com/quran/quran.com-frontend-next/tree/production/public/fonts/quran/hafs/v2/ttf) | رواية حفص: تُنزَّل كلها (قرابة ١٩٨ م.ب) عند اختيار حفص وتُحفظ على الجهاز |
 | خط KFGQPC Uthmanic Hafs | مجمع الملك فهد | للبسملة وأسماء السور |
 | نص شعبة وورش وقالون والدوري والسوسي وخطوطها | مجمع الملك فهد ([qurancomplex.gov.sa/techquran/dev](https://qurancomplex.gov.sa/techquran/dev/)) عبر [thetruetruth/quran-data-kfgqpc](https://github.com/thetruetruth/quran-data-kfgqpc) | يُقارن نص كل رواية بحفص كلمةً كلمة، ويوصف الفرق بقواعد (`tool/khilaf_usul.py`). الخطوط في `assets/fonts` لكتابة الكلمة في بطاقة الخلاف |
-| مصفوفة القراءات (الفرش) | [Quran Foundation API](https://api-docs.quran.foundation) (`qiraat.read`) | تحدد مواضع الفرش وتضيف ما فات المقارنة (`tool/fetch_qiraat.py` ثم `tool/build_khilaf_all.py`). الناتج `assets/data/khilaf.json` |
+| مصفوفة القراءات (الفرش) | [Quran Foundation API](https://api-docs.quran.foundation) (`qiraat.read`) | للمراجعة فقط: شروطهم لا تسمح بتضمين بياناتهم في التطبيق إلا عبر Content Sync. `tool/fetch_qiraat.py` ثم `tool/build_khilaf_all.py <kfgqpc> <qf>` لمقارنة النتائج |
 | خط Almarai | [Google Fonts](https://fonts.google.com/specimen/Almarai) | رخصة OFL، في `assets/fonts/OFL-Almarai.txt` |
 
 > قبل النشر في المتاجر: مراجعة شروط استخدام خطوط مجمع الملك فهد، واستضافة خطوط الصفحات على مصدر خاص بالتطبيق بدل quran.com.

@@ -21,7 +21,10 @@ sys.path.insert(0, os.path.dirname(__file__))
 from khilaf_reason import OVERRIDES as SHOUBA_OVERRIDES  # noqa: E402
 from khilaf_usul import word_reason  # noqa: E402
 
-root, qf_dir = sys.argv[1:3]
+root = sys.argv[1]
+# مجلد Quran Foundation اختياري: شروطهم لا تسمح بتضمين بياناتهم في التطبيق، فيُستعمل
+# للمقارنة والمراجعة فقط، ويُبنى الملف المضمَّن في التطبيق دونه.
+qf_dir = sys.argv[2] if len(sys.argv) > 2 else None
 FILES = {
     'shouba': 'shouba/data/ShoubaData08.json',
     'warsh': 'warsh/data/warshData_v10.json',
@@ -77,7 +80,7 @@ def locate(s, a, text, near):
 
 
 qf_farsh = collections.defaultdict(dict)
-for f in sorted(glob.glob(f'{qf_dir}/ch*.json')):
+for f in sorted(glob.glob(f'{qf_dir}/ch*.json')) if qf_dir else []:
     for j in json.load(open(f, encoding='utf-8'))['junctures']:
         def pick(t, r):
             own = [x for x in j['readings'] if t in x['matrix']['transmitters']]
