@@ -99,6 +99,25 @@ class PageFonts {
 
   static const pageCount = 604;
 
+  /// يحذف خطوط الصفحات المحفوظة كلها.
+  Future<void> deleteAll() async {
+    final f = await _cacheFile(1);
+    if (f == null) return;
+    if (await f.parent.exists()) await f.parent.delete(recursive: true);
+    _loading.clear();
+  }
+
+  /// حجم خطوط الصفحات المحفوظة بالبايت.
+  Future<int> sizeOnDisk() async {
+    final f = await _cacheFile(1);
+    if (f == null || !await f.parent.exists()) return 0;
+    var total = 0;
+    await for (final e in f.parent.list()) {
+      if (e is File) total += await e.length();
+    }
+    return total;
+  }
+
   Future<File?> _cacheFile(int page) async {
     if (kIsWeb) return null;
     final dir = await getApplicationSupportDirectory();

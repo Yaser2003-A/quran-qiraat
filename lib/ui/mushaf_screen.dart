@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/mushaf_data.dart';
-import '../data/page_fonts.dart';
+import '../data/mushaf_book.dart';
 import '../data/reading_progress.dart';
 import 'mushaf_page_view.dart';
 
@@ -9,16 +8,14 @@ import 'mushaf_page_view.dart';
 class MushafScreen extends StatefulWidget {
   const MushafScreen({
     super.key,
-    required this.repo,
-    required this.fonts,
+    required this.book,
     required this.progress,
     required this.controller,
     this.onTap,
     this.onPageChanged,
   });
 
-  final MushafRepository repo;
-  final PageFonts fonts;
+  final MushafBook book;
   final ReadingProgress progress;
   final PageController controller;
 
@@ -33,12 +30,13 @@ class MushafScreen extends StatefulWidget {
 class _MushafScreenState extends State<MushafScreen> {
   void _onPageChanged(int index) {
     widget.onPageChanged?.call();
-    final page = widget.repo.page(index + 1);
-    widget.progress.recordPage(page.number, page.surahs);
-    // تنزيل خط الصفحتين المجاورتين مسبقًا ليكون التقليب سلسًا.
-    for (final n in [page.number - 1, page.number + 1]) {
-      if (n >= 1 && n <= kHafsPageCount) {
-        widget.fonts.ensureLoaded(n).ignore();
+    final number = index + 1;
+    widget.progress.recordPage(number, widget.book.surahsOn(number));
+    final book = widget.book;
+    if (book is HafsBook) {
+      // تحميل خط الصفحتين المجاورتين مسبقًا ليكون التقليب سلسًا.
+      for (final n in [number - 1, number + 1]) {
+        if (n >= 1 && n <= book.pageCount) book.fonts.ensureLoaded(n).ignore();
       }
     }
   }
@@ -53,13 +51,10 @@ class _MushafScreenState extends State<MushafScreen> {
         onTap: widget.onTap,
         child: PageView.builder(
           controller: widget.controller,
-          itemCount: kHafsPageCount,
+          itemCount: widget.book.pageCount,
           onPageChanged: _onPageChanged,
-          itemBuilder: (context, i) => MushafPageView(
-            page: widget.repo.page(i + 1),
-            repo: widget.repo,
-            fonts: widget.fonts,
-          ),
+          itemBuilder: (context, i) =>
+              MushafPageView(book: widget.book, number: i + 1),
         ),
       ),
     );

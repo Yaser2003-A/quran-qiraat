@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/mushaf_book.dart';
 import '../data/mushaf_data.dart';
 import '../data/reading_progress.dart';
 import '../theme.dart';
@@ -11,12 +12,12 @@ import 'mushaf_page_view.dart' show arabicDigits;
 class IndexScreen extends StatefulWidget {
   const IndexScreen({
     super.key,
-    required this.repo,
+    required this.book,
     required this.progress,
     required this.onOpenPage,
   });
 
-  final MushafRepository repo;
+  final MushafBook book;
   final ReadingProgress progress;
   final ValueChanged<int> onOpenPage;
 
@@ -42,7 +43,7 @@ class _IndexScreenState extends State<IndexScreen> {
       child: ListenableBuilder(
         listenable: widget.progress,
         builder: (context, _) {
-          final surahs = widget.repo.surahs.where(_matches).toList();
+          final surahs = widget.book.surahs.where(_matches).toList();
           return CustomScrollView(
             slivers: [
               const SliverPadding(
@@ -57,7 +58,7 @@ class _IndexScreenState extends State<IndexScreen> {
               if (widget.progress.lastPage != null)
                 SliverToBoxAdapter(
                   child: _ContinueCard(
-                    repo: widget.repo,
+                    book: widget.book,
                     progress: widget.progress,
                     onTap: () => widget.onOpenPage(widget.progress.lastPage!),
                   ),
@@ -112,19 +113,19 @@ class _IndexScreenState extends State<IndexScreen> {
 
 class _ContinueCard extends StatelessWidget {
   const _ContinueCard({
-    required this.repo,
+    required this.book,
     required this.progress,
     required this.onTap,
   });
 
-  final MushafRepository repo;
+  final MushafBook book;
   final ReadingProgress progress;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final page = repo.page(progress.lastPage!);
-    final surah = repo.surah(page.headerSurah);
+    final pageNumber = progress.lastPage!.clamp(1, book.pageCount);
+    final surah = book.surah(book.headerSurahOf(pageNumber));
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Material(
@@ -149,7 +150,7 @@ class _ContinueCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${surah.name} · الصفحة ${arabicDigits(page.number)}',
+                        '${surah.name} · الصفحة ${arabicDigits(pageNumber)}',
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -157,7 +158,7 @@ class _ContinueCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'الجزء ${arabicDigits(page.juz)}',
+                        'الجزء ${arabicDigits(book.juzOf(pageNumber))}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFFCFE6E3),

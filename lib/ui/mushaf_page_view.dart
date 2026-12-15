@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/mushaf_data.dart';
+import '../data/mushaf_book.dart';
 import '../data/page_fonts.dart';
+import '../data/text_layout.dart';
 import '../theme.dart';
 import 'riwaya_sheet.dart';
 
@@ -22,22 +24,17 @@ String arabicDigits(int n) => n
     .map((d) => String.fromCharCode(0x0660 + int.parse(d)))
     .join();
 
-/// صفحة واحدة من المصحف، مرسومة بخط صفحتها كما في المطبوع.
+/// صفحة واحدة من المصحف: ترويسة الجزء والسورة، ثم الأسطر، ثم رقم الصفحة.
 class MushafPageView extends StatelessWidget {
-  const MushafPageView({
-    super.key,
-    required this.page,
-    required this.repo,
-    required this.fonts,
-  });
+  const MushafPageView({super.key, required this.book, required this.number});
 
-  final MushafPage page;
-  final MushafRepository repo;
-  final PageFonts fonts;
+  final MushafBook book;
+  final int number;
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
+    final b = book;
     return ColoredBox(
       color: c.page,
       child: SafeArea(
@@ -46,39 +43,162 @@ class MushafPageView extends StatelessWidget {
           child: Column(
             children: [
               _PageHeader(
-                juz: _juzNames[page.juz - 1],
-                surah: repo.surah(page.headerSurah).name,
+                juz: _juzNames[b.juzOf(number) - 1],
+                surah: b.surah(b.headerSurahOf(number)).name,
               ),
               const SizedBox(height: 6),
               Expanded(
-                child: StatefulBuilder(
-                  builder: (context, setState) => FutureBuilder<void>(
-                    future: fonts.ensureLoaded(page.number),
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return _FontError(onRetry: () => setState(() {}));
-                      }
-                      if (snap.connectionState != ConnectionState.done) {
-                        return Center(
-                          child: CircularProgressIndicator(color: c.gold),
-                        );
-                      }
-                      return _PageLines(page: page, repo: repo);
-                    },
-                  ),
-                ),
+                child: switch (b) {
+                  HafsBook() => _HafsPageBody(book: b, number: number),
+                  TextRiwayaBook() => _TextPageLines(book: b, number: number),
+                },
               ),
               const SizedBox(height: 6),
               Row(
                 children: [
                   const Spacer(),
-                  _PageNumber(number: page.number),
+                  _PageNumber(number: number),
                 ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// صفحة حفص: تنتظر خط الصفحة ثم ترسم أسطرها.
+class _HafsPageBody extends StatefulWidget {
+  const _HafsPageBody({required this.book, required this.number});
+
+  final HafsBook book;
+  final int number;
+
+  @override
+  State<_HafsPageBody> createState() => _HafsPageBodyState();
+}
+
+class _HafsPageBodyState extends State<_HafsPageBody> {
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    return FutureBuilder<void>(
+      future: widget.book.fonts.ensureLoaded(widget.number),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return _FontError(onRetry: () => setState(() {}));
+        }
+        if (snap.connectionState != ConnectionState.done) {
+          return Center(child: CircularProgressIndicator(color: c.gold));
+        }
+        return _PageLines(
+          page: widget.book.repo.page(widget.number),
+          repo: widget.book.repo,
+        );
+      },
+    );
+  }
+}
+
+/// صفحة رواية نصية: كل سطر ممتد بعرض الصفحة بتوزيع المسافات بين كلماته.
+class _TextPageLines extends StatelessWidget {
+  const _TextPageLines({required this.book, required this.number});
+
+  final TextRiwayaBook book;
+  final int number;
+
+  bool get _isOpeningPage => number <= 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    final lines = book.layout.page(number);
+    // حجم الخط يُضبط على أطول سطر في الصفحة، فتمتد البقية بتوزيع المسافات.
+    final widest = lines.fold<double>(0, (m, l) => l.width > m ? l.width : m);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final slot = box.maxHeight / 15;
+        // حجم الخط بحيث يملأ أطول سطر في الصفحة عرضها.
+        final byWidth = widest == 0 ? slot : 98 * box.maxWidth / widest;
+        final fontSize = byWidth.clamp(
+          10.0,
+          slot * (_isOpeningPage ? 0.62 : 0.66),
+        );
+
+        Widget line(TextLine l) {
+          switch (l.type) {
+            case null:
+              return const SizedBox.shrink();
+            case LineType.surahHeader:
+              return SurahHeader(name: book.surah(l.surah!).name, height: slot);
+            case LineType.basmala:
+              return Center(
+                child: Text(
+                  _basmala,
+                  style: TextStyle(
+                    fontFamily: 'KFGQPCHafs',
+                    fontSize: fontSize * 0.95,
+                    color: c.ink,
+                  ),
+                ),
+              );
+            case LineType.text:
+              // السطر القصير جدًا (كآخر سطر في بعض السور) يُوسَّط بدل مدّ فراغاته.
+              final centered =
+                  _isOpeningPage ||
+                  l.words.length == 1 ||
+                  l.width < widest * 0.6;
+              final words = [
+                for (final w in l.words)
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: centered ? fontSize * 0.1 : 0,
+                    ),
+                    child: Text(
+                      w,
+                      textDirection: TextDirection.rtl,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: book.fontFamily,
+                        fontSize: fontSize,
+                        color: c.ink,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+              ];
+              final natural =
+                  l.width * fontSize / 100 +
+                  (centered ? l.words.length * fontSize * 0.2 : 0);
+              if (natural <= box.maxWidth * 0.99) {
+                return Row(
+                  mainAxisAlignment: centered
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.spaceBetween,
+                  children: words,
+                );
+              }
+              // سطر أطول من الصفحة: يُصغَّر ليملأ العرض تمامًا.
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: words),
+              );
+          }
+        }
+
+        final shown = _isOpeningPage
+            ? lines.where((l) => l.type != null).toList()
+            : lines;
+        return Column(
+          mainAxisAlignment: _isOpeningPage
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          children: [
+            for (final l in shown) SizedBox(height: slot, child: line(l)),
+          ],
+        );
+      },
     );
   }
 }

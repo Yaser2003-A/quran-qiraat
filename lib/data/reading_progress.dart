@@ -3,11 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// يحفظ موضع القراءة برقم الصفحة: آخر صفحة عامة، وآخر صفحة في كل سورة.
 class ReadingProgress extends ChangeNotifier {
-  ReadingProgress(this._prefs);
+  ReadingProgress(this._prefs, {this.prefix = ''});
 
-  static const _lastPageKey = 'last_page';
-  static const _lastReadAtKey = 'last_read_at';
-  static String _surahKey(int surah) => 'surah_page_$surah';
+  /// يميّز مواضع كل رواية عن غيرها.
+  final String prefix;
+
+  String get _lastPageKey => '${prefix}last_page';
+  String get _lastReadAtKey => '${prefix}last_read_at';
+  String _surahKey(int surah) => '${prefix}surah_page_$surah';
 
   final SharedPreferences _prefs;
 

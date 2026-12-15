@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/riwaya.dart';
 import '../data/settings.dart';
 import '../theme.dart';
+import 'riwaya_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.settings});
@@ -49,6 +51,25 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ],
             ),
+            const SizedBox(height: 28),
+            Text(
+              'الروايات',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.muted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'حمّل ما تريد من الروايات أو احذف ما لا تحتاجه. تبقى رواية واحدة على الأقل.',
+              style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
+            ),
+            const SizedBox(height: 10),
+            for (final r in riwayat) ...[
+              RiwayaDownloadTile(riwaya: r),
+              const SizedBox(height: 10),
+            ],
           ],
         ),
       ),

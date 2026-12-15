@@ -2,57 +2,63 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../data/page_fonts.dart';
+import '../data/riwaya.dart';
+import '../data/riwaya_store.dart';
 import '../theme.dart';
-import 'mushaf_page_view.dart' show arabicDigits;
+import 'riwaya_sheet.dart';
 
-/// يقرر ما يظهر بعد شاشة البداية: شاشة تنزيل المصحف إن نقصت ملفات، وإلا [home].
+/// يقرر ما يظهر بعد شاشة البداية: اختيار الروايات وتحميلها إن لم تكن على
+/// الجهاز رواية، وإلا [home].
 ///
-/// المصحف لا يعمل دون خطوط صفحاته، لذلك لا يدخل المستخدم التطبيق قبل اكتمالها.
+/// المصحف لا يعمل دون ملفات رواية، لذلك لا يدخل المستخدم واجهة القراءة قبل
+/// تحميل رواية واحدة على الأقل. لا يُفرض تحميل حفص.
 class StartupGate extends StatefulWidget {
-  const StartupGate({super.key, required this.fonts, required this.home});
+  const StartupGate({super.key, required this.store, required this.home});
 
-  final PageFonts fonts;
+  final RiwayaStore store;
   final Widget home;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
 }
 
+enum _Stage { splash, pick, home }
+
 class _StartupGateState extends State<StartupGate> {
-  List<int>? _missing;
+  var _stage = _Stage.splash;
 
   @override
   void initState() {
     super.initState();
-    _check();
+    // بعد أول إطار، حتى لا يُبلَّغ عن تغيّر المخزن أثناء البناء.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
   Future<void> _check() async {
     // مدة قصيرة لعرض شاشة البداية حتى لا تومض.
-    final results = await Future.wait([
-      widget.fonts.missingPages(),
+    await Future.wait([
+      widget.store.refresh(),
       Future<void>.delayed(const Duration(milliseconds: 900)),
     ]);
-    if (mounted) setState(() => _missing = results[0] as List<int>);
+    if (!mounted) return;
+    setState(() {
+      _stage = widget.store.installed.isEmpty ? _Stage.pick : _Stage.home;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final missing = _missing;
-    final Widget child;
-    if (missing == null) {
-      child = const SplashView(key: ValueKey('splash'));
-    } else if (missing.isNotEmpty) {
-      child = DownloadScreen(
-        key: const ValueKey('download'),
-        fonts: widget.fonts,
-        missing: missing,
-        onDone: () => setState(() => _missing = const []),
-      );
-    } else {
-      child = KeyedSubtree(key: const ValueKey('home'), child: widget.home);
-    }
+    final child = switch (_stage) {
+      _Stage.splash => const SplashView(key: ValueKey('splash')),
+      _Stage.pick => RiwayaPickerScreen(
+        key: const ValueKey('pick'),
+        onContinue: () => setState(() => _stage = _Stage.home),
+      ),
+      _Stage.home => KeyedSubtree(
+        key: const ValueKey('home'),
+        child: widget.home,
+      ),
+    };
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 350),
       child: child,
@@ -88,156 +94,90 @@ class SplashView extends StatelessWidget {
   }
 }
 
-/// تنزيل خطوط صفحات المصحف كلها مرة واحدة، مع شريط تقدم وإعادة محاولة.
-class DownloadScreen extends StatefulWidget {
-  const DownloadScreen({
-    super.key,
-    required this.fonts,
-    required this.missing,
-    required this.onDone,
-  });
+/// أول تشغيل: يختار المستخدم الروايات التي يريدها ويحمّلها.
+class RiwayaPickerScreen extends StatelessWidget {
+  const RiwayaPickerScreen({super.key, required this.onContinue});
 
-  final PageFonts fonts;
-  final List<int> missing;
-  final VoidCallback onDone;
-
-  /// الحجم الكلي التقريبي لخطوط الصفحات الـ ٦٠٤.
-  static const totalMb = 198;
-
-  @override
-  State<DownloadScreen> createState() => _DownloadScreenState();
-}
-
-class _DownloadScreenState extends State<DownloadScreen> {
-  late List<int> _pending = widget.missing;
-  late final int _alreadyHave = PageFonts.pageCount - widget.missing.length;
-  int _done = 0;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _start();
-  }
-
-  Future<void> _start() async {
-    setState(() => _failed = false);
-    try {
-      await widget.fonts.downloadAll(
-        _pending,
-        onProgress: (done, _) {
-          if (mounted) setState(() => _done = done);
-        },
-      );
-      if (mounted) widget.onDone();
-    } catch (_) {
-      // ما نُزّل يبقى محفوظًا، فتُستأنف المحاولة التالية من الصفحات الناقصة فقط.
-      final stillMissing = await widget.fonts.missingPages();
-      if (!mounted) return;
-      if (stillMissing.isEmpty) {
-        widget.onDone();
-        return;
-      }
-      setState(() {
-        _pending = stillMissing;
-        _done = 0;
-        _failed = true;
-      });
-    }
-  }
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
-    final have = PageFonts.pageCount - _pending.length + _done;
-    final fraction = have / PageFonts.pageCount;
-    final percent = (fraction * 100).floor();
+    final store = RiwayaScope.of(context);
+    final ready = store.installed.isNotEmpty;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset('assets/splash/splash.png', width: 132, height: 132),
-              const SizedBox(height: 24),
-              Text(
-                'تجهيز المصحف',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: c.ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _alreadyHave == 0
-                    ? 'ننزّل صفحات المصحف مرة واحدة (قرابة ${arabicDigits(DownloadScreen.totalMb)} م.ب)، '
-                          'ثم يعمل التطبيق دون إنترنت. يُفضّل الاتصال بشبكة Wi‑Fi.'
-                    : 'نكمل تنزيل الصفحات الناقصة، ثم يعمل التطبيق دون إنترنت.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, height: 1.7, color: c.muted),
-              ),
-              const SizedBox(height: 32),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: fraction,
-                  minHeight: 10,
-                  color: AppColors.primary,
-                  backgroundColor: c.border,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
                 children: [
-                  Text(
-                    'الصفحة ${arabicDigits(have)} من ${arabicDigits(PageFonts.pageCount)}',
-                    style: TextStyle(fontSize: 13, color: c.muted),
+                  Center(
+                    child: Image.asset(
+                      'assets/splash/splash.png',
+                      width: 96,
+                      height: 96,
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(height: 16),
                   Text(
-                    '${arabicDigits(percent)}٪',
+                    'اختر الروايات',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: c.ink,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'حمّل رواية واحدة على الأقل لتبدأ القراءة. بعد التحميل '
+                    'يعمل المصحف دون إنترنت، ويمكنك إضافة روايات أو حذفها '
+                    'لاحقًا من الإعدادات.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, height: 1.7, color: c.muted),
+                  ),
+                  const SizedBox(height: 20),
+                  for (final r in riwayat) ...[
+                    RiwayaDownloadTile(riwaya: r, allowDelete: false),
+                    const SizedBox(height: 10),
+                  ],
+                  Text(
+                    'رواية حفص تُعرض بخطوط صفحات المصحف المطبوع، لذلك حجمها أكبر.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: c.muted),
+                  ),
                 ],
               ),
-              const SizedBox(height: 28),
-              if (_failed) ...[
-                Text(
-                  'انقطع التنزيل. تأكد من اتصالك بالإنترنت ثم أكمل.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: c.ink),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: c.border,
+                    disabledForegroundColor: c.muted,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    onPressed: _start,
-                    child: const Text(
-                      'إكمال التنزيل',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                  onPressed: ready ? onContinue : null,
+                  child: Text(
+                    ready ? 'ابدأ القراءة' : 'حمّل رواية لتبدأ',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ],
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );
