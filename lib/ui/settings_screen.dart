@@ -17,29 +17,38 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('الإعدادات',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const Text(
+              'الإعدادات',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 20),
-            Text('المظهر',
-                style: TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700, color: c.muted)),
+            Text(
+              'المظهر',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.muted,
+              ),
+            ),
             const SizedBox(height: 8),
-            Row(children: [
-              for (final (mode, label) in const [
-                (ThemeMode.light, 'فاتح'),
-                (ThemeMode.dark, 'ليلي'),
-                (ThemeMode.system, 'حسب الجهاز'),
-              ]) ...[
-                Expanded(
-                  child: AppToggleButton(
-                    label: label,
-                    selected: settings.themeMode == mode,
-                    onTap: () => settings.setThemeMode(mode),
+            Row(
+              children: [
+                for (final (mode, label) in const [
+                  (ThemeMode.light, 'فاتح'),
+                  (ThemeMode.dark, 'ليلي'),
+                  (ThemeMode.system, 'حسب الجهاز'),
+                ]) ...[
+                  Expanded(
+                    child: AppToggleButton(
+                      label: label,
+                      selected: settings.themeMode == mode,
+                      onTap: () => settings.setThemeMode(mode),
+                    ),
                   ),
-                ),
-                if (mode != ThemeMode.system) const SizedBox(width: 8),
+                  if (mode != ThemeMode.system) const SizedBox(width: 8),
+                ],
               ],
-            ]),
+            ),
           ],
         ),
       ),
@@ -78,11 +87,14 @@ class AppToggleButton extends StatelessWidget {
           child: SizedBox(
             height: 44,
             child: Center(
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      color: selected ? Colors.white : c.ink)),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  color: selected ? Colors.white : c.ink,
+                ),
+              ),
             ),
           ),
         ),

@@ -13,6 +13,8 @@ class MushafScreen extends StatefulWidget {
     required this.fonts,
     required this.progress,
     required this.controller,
+    this.onTap,
+    this.onPageChanged,
   });
 
   final MushafRepository repo;
@@ -20,12 +22,17 @@ class MushafScreen extends StatefulWidget {
   final ReadingProgress progress;
   final PageController controller;
 
+  /// لمسة على الصفحة: تُظهر الأشرطة أو تخفيها.
+  final VoidCallback? onTap;
+  final VoidCallback? onPageChanged;
+
   @override
   State<MushafScreen> createState() => _MushafScreenState();
 }
 
 class _MushafScreenState extends State<MushafScreen> {
   void _onPageChanged(int index) {
+    widget.onPageChanged?.call();
     final page = widget.repo.page(index + 1);
     widget.progress.recordPage(page.number, page.surahs);
     // تنزيل خط الصفحتين المجاورتين مسبقًا ليكون التقليب سلسًا.
@@ -41,14 +48,18 @@ class _MushafScreenState extends State<MushafScreen> {
     // داخل اتجاه من اليمين لليسار تأتي الصفحة التالية من اليسار كما في المصحف.
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: PageView.builder(
-        controller: widget.controller,
-        itemCount: kHafsPageCount,
-        onPageChanged: _onPageChanged,
-        itemBuilder: (context, i) => MushafPageView(
-          page: widget.repo.page(i + 1),
-          repo: widget.repo,
-          fonts: widget.fonts,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: PageView.builder(
+          controller: widget.controller,
+          itemCount: kHafsPageCount,
+          onPageChanged: _onPageChanged,
+          itemBuilder: (context, i) => MushafPageView(
+            page: widget.repo.page(i + 1),
+            repo: widget.repo,
+            fonts: widget.fonts,
+          ),
         ),
       ),
     );

@@ -86,10 +86,10 @@ ThemeData buildTheme(Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: 'Almarai',
-    scaffoldBackgroundColor:
-        dark ? AppColors.darkBackground : AppColors.background,
-    textTheme: ThemeData(brightness: brightness)
-        .textTheme
+    scaffoldBackgroundColor: dark
+        ? AppColors.darkBackground
+        : AppColors.background,
+    textTheme: ThemeData(brightness: brightness).textTheme
         .apply(fontFamily: 'Almarai', bodyColor: ink, displayColor: ink),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
@@ -97,16 +97,18 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
-          fontFamily: 'Almarai',
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: ink),
+        fontFamily: 'Almarai',
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: ink,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: dark ? AppColors.darkSurface : AppColors.surface,
       indicatorColor: AppColors.primary.withValues(alpha: 0.14),
       labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontFamily: 'Almarai', fontSize: 12)),
+        const TextStyle(fontFamily: 'Almarai', fontSize: 12),
+      ),
     ),
     extensions: [dark ? MushafColors.dark : MushafColors.light],
   );

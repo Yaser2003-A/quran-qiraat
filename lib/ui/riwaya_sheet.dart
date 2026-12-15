@@ -42,11 +42,14 @@ class RiwayaChip extends StatelessWidget {
             border: Border.all(color: c.border),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _Dot(current.color),
-            const SizedBox(width: 6),
-            Text(current.name, style: TextStyle(fontSize: 13, color: c.ink)),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Dot(current.color),
+              const SizedBox(width: 6),
+              Text(current.name, style: TextStyle(fontSize: 13, color: c.ink)),
+            ],
+          ),
         ),
       ),
     );
@@ -66,20 +69,28 @@ Future<void> showRiwayaSheet(BuildContext context) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('الرواية',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const Text(
+                'الرواية',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final r in riwayat)
-                  _RiwayaButton(
-                    riwaya: r,
-                    selected: r.available,
-                    onTap: r.available ? () => Navigator.pop(context) : null,
-                  ),
-              ]),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in riwayat)
+                    _RiwayaButton(
+                      riwaya: r,
+                      selected: r.available,
+                      onTap: r.available ? () => Navigator.pop(context) : null,
+                    ),
+                ],
+              ),
               const SizedBox(height: 12),
-              Text('بقية الروايات قيد التجهيز وستُضاف قريبًا.',
-                  style: TextStyle(fontSize: 13, color: c.muted)),
+              Text(
+                'بقية الروايات قيد التجهيز وستُضاف قريبًا.',
+                style: TextStyle(fontSize: 13, color: c.muted),
+              ),
             ],
           ),
         ),
@@ -89,8 +100,11 @@ Future<void> showRiwayaSheet(BuildContext context) {
 }
 
 class _RiwayaButton extends StatelessWidget {
-  const _RiwayaButton(
-      {required this.riwaya, required this.selected, this.onTap});
+  const _RiwayaButton({
+    required this.riwaya,
+    required this.selected,
+    this.onTap,
+  });
 
   final Riwaya riwaya;
   final bool selected;
@@ -113,15 +127,21 @@ class _RiwayaButton extends StatelessWidget {
             border: Border.all(color: selected ? AppColors.primary : c.border),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _Dot(selected ? Colors.white : riwaya.color),
-            const SizedBox(width: 6),
-            Text(riwaya.name,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Dot(selected ? Colors.white : riwaya.color),
+              const SizedBox(width: 6),
+              Text(
+                riwaya.name,
                 style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                    color: selected ? Colors.white : c.ink)),
-          ]),
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  color: selected ? Colors.white : c.ink,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -134,8 +154,8 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }

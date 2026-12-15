@@ -21,17 +21,17 @@ class MushafWord {
 
 class MushafLine {
   const MushafLine.header(this.surah)
-      : type = LineType.surahHeader,
-        words = const [],
-        centered = true;
+    : type = LineType.surahHeader,
+      words = const [],
+      centered = true;
   const MushafLine.basmala()
-      : type = LineType.basmala,
-        surah = null,
-        words = const [],
-        centered = true;
+    : type = LineType.basmala,
+      surah = null,
+      words = const [],
+      centered = true;
   const MushafLine.text(this.words, {this.centered = false})
-      : type = LineType.text,
-        surah = null;
+    : type = LineType.text,
+      surah = null;
 
   final LineType type;
   final int? surah;
@@ -49,13 +49,12 @@ class MushafPage {
 
   /// السور التي تظهر كلماتها في هذه الصفحة.
   Set<int> get surahs => {
-        for (final l in lines)
-          for (final w in l.words) w.surah,
-      };
+    for (final l in lines)
+      for (final w in l.words) w.surah,
+  };
 
   /// السورة التي تُكتب في ترويسة الصفحة: أول سورة تبدأ كلماتها في الصفحة.
-  int get headerSurah =>
-      lines.expand((l) => l.words).map((w) => w.surah).first;
+  int get headerSurah => lines.expand((l) => l.words).map((w) => w.surah).first;
 
   /// الجزء: يبدأ الجزء الثاني من الصفحة ٢٢، ثم كل عشرين صفحة.
   int get juz => number < 22 ? 1 : ((number - 2) ~/ 20 + 1).clamp(1, 30);
@@ -72,13 +71,13 @@ class Surah {
   });
 
   factory Surah.fromJson(Map<String, dynamic> j) => Surah(
-        number: j['n'] as int,
-        name: j['name'] as String,
-        startPage: j['start'] as int,
-        endPage: j['end'] as int,
-        ayahCount: j['ayahs'] as int,
-        isMadani: j['madani'] as bool,
-      );
+    number: j['n'] as int,
+    name: j['name'] as String,
+    startPage: j['start'] as int,
+    endPage: j['end'] as int,
+    ayahCount: j['ayahs'] as int,
+    isMadani: j['madani'] as bool,
+  );
 
   final int number;
   final String name;

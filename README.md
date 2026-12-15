@@ -23,7 +23,7 @@ flutter test
 |---|---|---|
 | تقسيم الصفحات والأسطر (طبعة ١٤٢١هـ) | [QUL – Tarteel](https://qul.tarteel.ai) عبر [quranic-universal-library-mushaf-layouts](https://github.com/blueheron786/quranic-universal-library-mushaf-layouts) | `qpc-v2-15-lines.db` |
 | رموز الكلمات في خطوط الصفحات | [zonetecde/mushaf-layout](https://github.com/zonetecde/mushaf-layout) (مأخوذة من quran.com) | صُحّح موضعان ناقصان في سورة الأنفال ٨:٦ والرعد ١٣:٣٧ |
-| خطوط الصفحات QCF V2 | مجمع الملك فهد، عبر [quran.com-frontend-next](https://github.com/quran/quran.com-frontend-next/tree/production/public/fonts/quran/hafs/v2/ttf) | تُنزَّل عند فتح الصفحة أول مرة وتُحفظ على الجهاز |
+| خطوط الصفحات QCF V2 | مجمع الملك فهد، عبر [quran.com-frontend-next](https://github.com/quran/quran.com-frontend-next/tree/production/public/fonts/quran/hafs/v2/ttf) | تُنزَّل كلها (قرابة ١٩٨ م.ب) في أول تشغيل وتُحفظ على الجهاز، ولا يُفتح التطبيق قبل اكتمالها |
 | خط KFGQPC Uthmanic Hafs | مجمع الملك فهد | للبسملة وأسماء السور |
 | خط Almarai | [Google Fonts](https://fonts.google.com/specimen/Almarai) | رخصة OFL، في `assets/fonts/OFL-Almarai.txt` |
 

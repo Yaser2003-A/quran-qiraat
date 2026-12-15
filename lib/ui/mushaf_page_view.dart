@@ -53,26 +53,28 @@ class MushafPageView extends StatelessWidget {
               Expanded(
                 child: StatefulBuilder(
                   builder: (context, setState) => FutureBuilder<void>(
-                  future: fonts.ensureLoaded(page.number),
-                  builder: (context, snap) {
-                    if (snap.hasError) {
-                      return _FontError(onRetry: () => setState(() {}));
-                    }
-                    if (snap.connectionState != ConnectionState.done) {
-                      return Center(
-                        child: CircularProgressIndicator(color: c.gold),
-                      );
-                    }
-                    return _PageLines(page: page, repo: repo);
-                  },
-                ),
+                    future: fonts.ensureLoaded(page.number),
+                    builder: (context, snap) {
+                      if (snap.hasError) {
+                        return _FontError(onRetry: () => setState(() {}));
+                      }
+                      if (snap.connectionState != ConnectionState.done) {
+                        return Center(
+                          child: CircularProgressIndicator(color: c.gold),
+                        );
+                      }
+                      return _PageLines(page: page, repo: repo);
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
-              Row(children: [
-                const Spacer(),
-                _PageNumber(number: page.number),
-              ]),
+              Row(
+                children: [
+                  const Spacer(),
+                  _PageNumber(number: page.number),
+                ],
+              ),
             ],
           ),
         ),
@@ -91,7 +93,10 @@ class _PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
     final style = TextStyle(
-        fontSize: 15, fontWeight: FontWeight.w700, color: c.gold);
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+      color: c.gold,
+    );
     return SizedBox(
       height: 36,
       child: Row(
@@ -99,7 +104,8 @@ class _PageHeader extends StatelessWidget {
           Expanded(child: Text('الجزء $juz', style: style)),
           const RiwayaChip(),
           Expanded(
-              child: Text(surah, style: style, textAlign: TextAlign.end)),
+            child: Text(surah, style: style, textAlign: TextAlign.end),
+          ),
         ],
       ),
     );
@@ -118,61 +124,67 @@ class _PageLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
-    return LayoutBuilder(builder: (context, box) {
-      // أطول سطر في المصحف قرابة ١٥٫٨ ضعف حجم الخط.
-      final byWidth = box.maxWidth / 16.2;
-      final slot = box.maxHeight / 15;
-      final fontSize = byWidth.clamp(10.0, slot * 0.62);
-      final family = PageFonts.familyFor(page.number);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // أطول سطر في المصحف قرابة ١٥٫٨ ضعف حجم الخط.
+        final byWidth = box.maxWidth / 16.2;
+        final slot = box.maxHeight / 15;
+        final fontSize = byWidth.clamp(10.0, slot * 0.62);
+        final family = PageFonts.familyFor(page.number);
 
-      Widget line(MushafLine l) {
-        switch (l.type) {
-          case LineType.surahHeader:
-            return SurahHeader(name: repo.surah(l.surah!).name, height: slot);
-          case LineType.basmala:
-            return Center(
-              child: Text(_basmala,
+        Widget line(MushafLine l) {
+          switch (l.type) {
+            case LineType.surahHeader:
+              return SurahHeader(name: repo.surah(l.surah!).name, height: slot);
+            case LineType.basmala:
+              return Center(
+                child: Text(
+                  _basmala,
                   style: TextStyle(
-                      fontFamily: 'KFGQPCHafs',
-                      fontSize: fontSize * 1.05,
-                      color: c.ink)),
-            );
-          case LineType.text:
-            return Row(
-              mainAxisAlignment: l.centered
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.spaceBetween,
-              children: [
-                for (final w in l.words)
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: l.centered ? fontSize * 0.12 : 0),
-                    child: Text(
-                      w.glyph,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontFamily: family,
-                        fontSize: _isOpeningPage ? fontSize * 1.1 : fontSize,
-                        color: c.ink,
-                        height: 1,
+                    fontFamily: 'KFGQPCHafs',
+                    fontSize: fontSize * 1.05,
+                    color: c.ink,
+                  ),
+                ),
+              );
+            case LineType.text:
+              return Row(
+                mainAxisAlignment: l.centered
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final w in l.words)
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: l.centered ? fontSize * 0.12 : 0,
+                      ),
+                      child: Text(
+                        w.glyph,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: family,
+                          fontSize: _isOpeningPage ? fontSize * 1.1 : fontSize,
+                          color: c.ink,
+                          height: 1,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            );
+                ],
+              );
+          }
         }
-      }
 
-      final lines = [
-        for (final l in page.lines) SizedBox(height: slot, child: line(l)),
-      ];
-      return Column(
-        mainAxisAlignment: _isOpeningPage
-            ? MainAxisAlignment.center
-            : MainAxisAlignment.start,
-        children: lines,
-      );
-    });
+        final lines = [
+          for (final l in page.lines) SizedBox(height: slot, child: line(l)),
+        ];
+        return Column(
+          mainAxisAlignment: _isOpeningPage
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          children: lines,
+        );
+      },
+    );
   }
 }
 
@@ -201,10 +213,11 @@ class SurahHeader extends StatelessWidget {
             child: Text(
               'سُورَةُ $name',
               style: TextStyle(
-                  fontFamily: 'KFGQPCHafs',
-                  fontSize: height * 0.42,
-                  height: 1.5,
-                  color: c.ink),
+                fontFamily: 'KFGQPCHafs',
+                fontSize: height * 0.42,
+                height: 1.5,
+                color: c.ink,
+              ),
             ),
           ),
         ),
@@ -222,7 +235,9 @@ class _HeaderOrnament extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final r = RRect.fromRectAndRadius(
-        Offset.zero & s, const Radius.circular(5));
+      Offset.zero & s,
+      const Radius.circular(5),
+    );
     canvas.drawRRect(r, Paint()..color = fill);
     final stroke = Paint()
       ..color = gold
@@ -260,9 +275,14 @@ class _PageNumber extends StatelessWidget {
         border: Border.all(color: c.gold, width: 1.5),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(arabicDigits(number),
-          style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w700, color: c.gold)),
+      child: Text(
+        arabicDigits(number),
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: c.gold,
+        ),
+      ),
     );
   }
 }
@@ -278,8 +298,10 @@ class _FontError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('تعذّر تنزيل خط هذه الصفحة.\nتأكد من الاتصال ثم أعد المحاولة.',
-              textAlign: TextAlign.center),
+          const Text(
+            'تعذّر تنزيل خط هذه الصفحة.\nتأكد من الاتصال ثم أعد المحاولة.',
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 12),
           FilledButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
         ],

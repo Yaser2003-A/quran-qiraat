@@ -20,11 +20,13 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
 
 flutter:
   uses-material-design: true
   assets:
     - assets/data/
+    - assets/splash/splash.png
   fonts:
     - family: Almarai
       fonts:
@@ -34,3 +36,13 @@ flutter:
     - family: KFGQPCHafs
       fonts:
         - asset: assets/fonts/KFGQPC-Hafs.ttf
+
+flutter_native_splash:
+  color: "#F6F1E7"
+  image: assets/splash/splash.png
+  color_dark: "#14191B"
+  android_12:
+    color: "#F6F1E7"
+    image: assets/splash/splash_a12.png
+    color_dark: "#14191B"
+  web: false
