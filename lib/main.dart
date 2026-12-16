@@ -288,7 +288,11 @@ class _Preparing extends StatelessWidget {
 
 /// شريط التنقل فوق صفحة المصحف: مستدير وصغير، يطفو فوق أسفل الصفحة.
 class FloatingNav extends StatelessWidget {
-  const FloatingNav({super.key, required this.selected, required this.onSelect});
+  const FloatingNav({
+    super.key,
+    required this.selected,
+    required this.onSelect,
+  });
 
   final int selected;
   final ValueChanged<int> onSelect;

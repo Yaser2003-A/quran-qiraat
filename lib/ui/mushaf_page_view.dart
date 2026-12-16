@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/mushaf_data.dart';
@@ -173,7 +175,7 @@ class _PageLines extends StatelessWidget {
         Widget line(MushafLine l) {
           switch (l.type) {
             case LineType.surahHeader:
-              return SurahHeader(name: repo.surah(l.surah!).name, height: slot);
+              return SurahHeader(surah: l.surah!, height: slot);
             case LineType.basmala:
               return Center(
                 child: Text(
@@ -406,39 +408,47 @@ Future<void> showKhilafSheet(
   );
 }
 
-/// شريط اسم السورة بإطار مزخرف بسيط.
+/// شريط اسم السورة: اسمها بخط أسماء السور في مصحف المدينة، داخل إطار
+/// مزخرف بألوان التطبيق.
 class SurahHeader extends StatelessWidget {
-  const SurahHeader({super.key, required this.name, required this.height});
+  const SurahHeader({super.key, required this.surah, required this.height});
 
-  final String name;
+  final int surah;
   final double height;
+
+  /// خط أسماء السور: «سورة» في U+E000، واسم السورة رقم n في U+E000 + n
+  /// مكتوبًا بأرقام عشرية (الطور ٥٢ ← U+E052).
+  static String glyphFor(int surah) => String.fromCharCode(
+    int.parse('E${surah.toString().padLeft(3, '0')}', radix: 16),
+  );
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
+    final style = TextStyle(
+      fontFamily: 'SurahNames',
+      fontSize: height * 0.66,
+      height: 1.1,
+      color: c.ink,
+    );
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: height * 0.08),
+      padding: EdgeInsets.symmetric(vertical: height * 0.06),
       child: CustomPaint(
-        painter: _HeaderOrnament(c.gold, c.frameFill),
+        painter: _HeaderOrnament(
+          c.gold,
+          c.frameFill,
+          c.page,
+          AppColors.primary,
+        ),
         child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: c.page,
-              border: Border.all(color: c.gold, width: 1.2),
-              borderRadius: BorderRadius.circular(height),
-            ),
-            // بخط الترويسة نفسه (المراعي)، لأن خط المصحف لا يناسب الاسم غير المشكول.
-            child: Text(
-              'سورة $name',
-              style: TextStyle(
-                fontFamily: 'Almarai',
-                fontWeight: FontWeight.w700,
-                fontSize: height * 0.34,
-                height: 1.6,
-                color: c.ink,
-              ),
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            textDirection: TextDirection.rtl,
+            children: [
+              Text(String.fromCharCode(0xE000), style: style),
+              SizedBox(width: height * 0.12),
+              Text(glyphFor(surah), style: style),
+            ],
           ),
         ),
       ),
@@ -446,36 +456,114 @@ class SurahHeader extends StatelessWidget {
   }
 }
 
+/// الإطار: حاشية ذهبية مزدوجة، وفي الطرفين نجمة ثمانية، وفي الوسط خرطوشة
+/// مدببة الطرفين يُكتب فيها الاسم.
 class _HeaderOrnament extends CustomPainter {
-  _HeaderOrnament(this.gold, this.fill);
+  _HeaderOrnament(this.gold, this.fill, this.page, this.accent);
 
   final Color gold;
   final Color fill;
+  final Color page;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size s) {
-    final r = RRect.fromRectAndRadius(
+    final h = s.height;
+    final band = RRect.fromRectAndRadius(
       Offset.zero & s,
-      const Radius.circular(5),
+      Radius.circular(h * 0.12),
     );
-    canvas.drawRRect(r, Paint()..color = fill);
-    final stroke = Paint()
+    canvas.drawRRect(band, Paint()..color = fill);
+    final line = Paint()
       ..color = gold
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawRRect(r, stroke);
-    canvas.drawRRect(r.deflate(3.5), stroke..strokeWidth = 0.8);
-    final cy = s.height / 2;
-    final rad = s.height * 0.26;
-    for (final cx in [s.height * 0.75, s.width - s.height * 0.75]) {
-      canvas.drawCircle(Offset(cx, cy), rad, stroke);
-      canvas.drawCircle(Offset(cx, cy), rad * 0.45, stroke);
+      ..strokeWidth = 1.3;
+    final thin = Paint()
+      ..color = gold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7;
+    canvas.drawRRect(band, line);
+    canvas.drawRRect(band.deflate(h * 0.08), thin);
+
+    // الخرطوشة الوسطى: مستطيل بطرفين مدببين.
+    final cw = s.width * 0.46;
+    final ch = h * 0.72;
+    final cx = s.width / 2;
+    final cy = h / 2;
+    Path cartouche(double inset) {
+      final w = cw / 2 - inset;
+      final hh = ch / 2 - inset;
+      final tip = hh * 0.9;
+      return Path()
+        ..moveTo(cx - w - tip, cy)
+        ..quadraticBezierTo(
+          cx - w - tip * 0.2,
+          cy - hh,
+          cx - w + tip * 0.4,
+          cy - hh,
+        )
+        ..lineTo(cx + w - tip * 0.4, cy - hh)
+        ..quadraticBezierTo(cx + w + tip * 0.2, cy - hh, cx + w + tip, cy)
+        ..quadraticBezierTo(
+          cx + w + tip * 0.2,
+          cy + hh,
+          cx + w - tip * 0.4,
+          cy + hh,
+        )
+        ..lineTo(cx - w + tip * 0.4, cy + hh)
+        ..quadraticBezierTo(cx - w - tip * 0.2, cy + hh, cx - w - tip, cy)
+        ..close();
+    }
+
+    canvas.drawPath(cartouche(0), Paint()..color = page);
+    canvas.drawPath(cartouche(0), line);
+    canvas.drawPath(cartouche(h * 0.07), thin);
+
+    // نجمة ثمانية في كل طرف، بلون التطبيق وحاشية ذهبية.
+    final r = h * 0.27;
+    for (final x in [h * 0.85, s.width - h * 0.85]) {
+      final star = Path();
+      for (var i = 0; i < 16; i++) {
+        final a = i * 3.14159265 / 8 - 3.14159265 / 2;
+        final rr = i.isEven ? r : r * 0.62;
+        final p = Offset(x + rr * _cos(a), cy + rr * _sin(a));
+        i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+      }
+      star.close();
+      canvas.drawPath(star, Paint()..color = accent.withValues(alpha: 0.85));
+      canvas.drawPath(star, thin..strokeWidth = 0.9);
+      canvas.drawCircle(Offset(x, cy), r * 0.22, Paint()..color = gold);
+      thin.strokeWidth = 0.7;
+
+      // معينات صغيرة بين النجمة والخرطوشة.
+      final from = x < cx ? x + r * 1.6 : cx + cw / 2 + ch * 0.55;
+      final to = x < cx ? cx - cw / 2 - ch * 0.55 : x - r * 1.6;
+      const n = 3;
+      for (var k = 0; k < n; k++) {
+        final dx = from + (to - from) * (k + 0.5) / n;
+        final d = h * 0.055;
+        canvas.drawPath(
+          Path()
+            ..moveTo(dx, cy - d)
+            ..lineTo(dx + d, cy)
+            ..lineTo(dx, cy + d)
+            ..lineTo(dx - d, cy)
+            ..close(),
+          Paint()..color = gold,
+        );
+      }
     }
   }
 
+  static double _cos(double a) => math.cos(a);
+  static double _sin(double a) => math.sin(a);
+
   @override
   bool shouldRepaint(_HeaderOrnament old) =>
-      old.gold != gold || old.fill != fill;
+      old.gold != gold ||
+      old.fill != fill ||
+      old.page != page ||
+      old.accent != accent;
 }
 
 class _PageNumber extends StatelessWidget {

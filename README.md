@@ -24,6 +24,7 @@ flutter test
 | تقسيم الصفحات والأسطر (طبعة ١٤٢١هـ) | [QUL – Tarteel](https://qul.tarteel.ai) عبر [quranic-universal-library-mushaf-layouts](https://github.com/blueheron786/quranic-universal-library-mushaf-layouts) | `qpc-v2-15-lines.db` |
 | رموز الكلمات في خطوط الصفحات | [zonetecde/mushaf-layout](https://github.com/zonetecde/mushaf-layout) (مأخوذة من quran.com) | صُحّح موضعان ناقصان في سورة الأنفال ٨:٦ والرعد ١٣:٣٧ |
 | خطوط الصفحات QCF V2 | مجمع الملك فهد، عبر [quran.com-frontend-next](https://github.com/quran/quran.com-frontend-next/tree/production/public/fonts/quran/hafs/v2/ttf) | رواية حفص: تُنزَّل كلها (قرابة ١٩٨ م.ب) عند اختيار حفص وتُحفظ على الجهاز |
+| خط أسماء السور (sura_names) | مجمع الملك فهد، عبر [quran.com-frontend-next](https://github.com/quran/quran.com-frontend-next) | لاسم السورة في شريطها (`assets/fonts/SurahNames.ttf`) |
 | خط KFGQPC Uthmanic Hafs | مجمع الملك فهد | للبسملة وأسماء السور |
 | نص شعبة وورش وقالون والدوري والسوسي وخطوطها | مجمع الملك فهد ([qurancomplex.gov.sa/techquran/dev](https://qurancomplex.gov.sa/techquran/dev/)) عبر [thetruetruth/quran-data-kfgqpc](https://github.com/thetruetruth/quran-data-kfgqpc) | يُقارن نص كل رواية بحفص كلمةً كلمة، ويوصف الفرق بقواعد (`tool/khilaf_usul.py`). الخطوط في `assets/fonts` لكتابة الكلمة في بطاقة الخلاف |
 | مصفوفة القراءات (الفرش) | [Quran Foundation API](https://api-docs.quran.foundation) (`qiraat.read`) | للمراجعة فقط: شروطهم لا تسمح بتضمين بياناتهم في التطبيق إلا عبر Content Sync. `tool/fetch_qiraat.py` ثم `tool/build_khilaf_all.py <kfgqpc> <qf>` لمقارنة النتائج |
