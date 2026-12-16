@@ -10,7 +10,8 @@ import '../data/settings.dart';
 import '../theme.dart';
 import 'riwaya_sheet.dart';
 
-const _basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+// البسملة بخط الصفحة الأولى من مصحف المدينة (QCF V2)، مقتطعًا في Bismillah.ttf.
+const _basmala = '\uFC41 \uFC42 \uFC43 \uFC44';
 const _juzNames = [
   'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', //
   'الثامن', 'التاسع', 'العاشر', 'الحادي عشر', 'الثاني عشر', 'الثالث عشر',
@@ -180,9 +181,10 @@ class _PageLines extends StatelessWidget {
               return Center(
                 child: Text(
                   _basmala,
+                  textDirection: TextDirection.rtl,
                   style: TextStyle(
-                    fontFamily: 'KFGQPCHafs',
-                    fontSize: fontSize * 1.05,
+                    fontFamily: 'Bismillah',
+                    fontSize: fontSize,
                     color: c.ink,
                   ),
                 ),
@@ -427,12 +429,12 @@ class SurahHeader extends StatelessWidget {
     final c = Theme.of(context).extension<MushafColors>()!;
     final style = TextStyle(
       fontFamily: 'SurahNames',
-      fontSize: height * 0.66,
+      fontSize: height * 0.54,
       height: 1.1,
       color: c.ink,
     );
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: height * 0.06),
+      padding: EdgeInsets.symmetric(vertical: height * 0.04),
       child: CustomPaint(
         painter: _HeaderOrnament(
           c.gold,
@@ -440,15 +442,27 @@ class SurahHeader extends StatelessWidget {
           c.page,
           AppColors.primary,
         ),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            textDirection: TextDirection.rtl,
-            children: [
-              Text(String.fromCharCode(0xE000), style: style),
-              SizedBox(width: height * 0.12),
-              Text(glyphFor(surah), style: style),
-            ],
+        // الاسم يُصغَّر ليبقى داخل الخرطوشة مهما طال، مع هامش عن حاشيتها.
+        child: LayoutBuilder(
+          builder: (context, box) => SizedBox(
+            height: height * 0.92,
+            child: Center(
+              child: SizedBox(
+                width: box.maxWidth * 0.4,
+                height: height * 0.46,
+                child: FittedBox(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      Text(String.fromCharCode(0xE000), style: style),
+                      SizedBox(width: height * 0.12),
+                      Text(glyphFor(surah), style: style),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -486,8 +500,8 @@ class _HeaderOrnament extends CustomPainter {
     canvas.drawRRect(band.deflate(h * 0.08), thin);
 
     // الخرطوشة الوسطى: مستطيل بطرفين مدببين.
-    final cw = s.width * 0.46;
-    final ch = h * 0.72;
+    final cw = s.width * 0.5;
+    final ch = h * 0.8;
     final cx = s.width / 2;
     final cy = h / 2;
     Path cartouche(double inset) {
