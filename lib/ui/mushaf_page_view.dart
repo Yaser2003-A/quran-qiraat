@@ -429,8 +429,8 @@ class SurahHeader extends StatelessWidget {
     final c = Theme.of(context).extension<MushafColors>()!;
     final style = TextStyle(
       fontFamily: 'SurahNames',
-      fontSize: height * 0.54,
-      height: 1.1,
+      fontSize: height * 0.9,
+      height: 1.0,
       color: c.ink,
     );
     return Padding(
@@ -448,8 +448,8 @@ class SurahHeader extends StatelessWidget {
             height: height * 0.92,
             child: Center(
               child: SizedBox(
-                width: box.maxWidth * 0.4,
-                height: height * 0.46,
+                width: box.maxWidth * 0.36,
+                height: height * 0.66,
                 child: FittedBox(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -470,7 +470,7 @@ class SurahHeader extends StatelessWidget {
   }
 }
 
-/// الإطار: حاشية ذهبية مزدوجة، وفي الطرفين نجمة ثمانية، وفي الوسط خرطوشة
+/// الإطار: حاشية ذهبية رفيعة، وفي الطرفين نجمة ثمانية، وفي الوسط خرطوشة
 /// مدببة الطرفين يُكتب فيها الاسم.
 class _HeaderOrnament extends CustomPainter {
   _HeaderOrnament(this.gold, this.fill, this.page, this.accent);
@@ -497,7 +497,6 @@ class _HeaderOrnament extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7;
     canvas.drawRRect(band, line);
-    canvas.drawRRect(band.deflate(h * 0.08), thin);
 
     // الخرطوشة الوسطى: مستطيل بطرفين مدببين.
     final cw = s.width * 0.5;
@@ -531,7 +530,6 @@ class _HeaderOrnament extends CustomPainter {
 
     canvas.drawPath(cartouche(0), Paint()..color = page);
     canvas.drawPath(cartouche(0), line);
-    canvas.drawPath(cartouche(h * 0.07), thin);
 
     // نجمة ثمانية في كل طرف، بلون التطبيق وحاشية ذهبية.
     final r = h * 0.27;
