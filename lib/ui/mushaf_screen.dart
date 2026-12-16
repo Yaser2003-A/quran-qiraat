@@ -31,22 +31,33 @@ class _MushafScreenState extends State<MushafScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _preload());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onSettled());
   }
 
-  void _onPageChanged(int index) {
-    widget.onPageChanged?.call();
-    final number = index + 1;
-    widget.progress.recordPage(number, widget.book.surahsOn(number));
-  }
+  int? _recorded;
 
-  /// يحمّل خطوط الصفحات المجاورة بعد أن يستقر التقليب، لا أثناءه، حتى لا
-  /// يزاحم تحميلُ الخط حركةَ الصفحة.
-  void _preload() {
+  /// كل ما يلي يجري بعد أن يستقر التقليب، لا أثناءه: حفظ الموضع وإخفاء
+  /// الأشرطة يعيدان بناء أجزاء من الواجهة، وتحميل خط جديد يعيد قياس كل نص
+  /// ظاهر، وأي من ذلك في منتصف الحركة يُسقط إطارات.
+  void _onSettled() {
     if (!mounted || !widget.controller.hasClients) return;
     final number = (widget.controller.page ?? 0).round() + 1;
+    if (_recorded != null && _recorded != number) {
+      widget.onPageChanged?.call();
+    }
+    if (_recorded != number) {
+      _recorded = number;
+      widget.progress.recordPage(number, widget.book.surahsOn(number));
+    }
+    _preload(number);
+  }
+
+  /// يحمّل خطوط الصفحات القريبة دفعة واحدة، فتقع إعادة القياس مرة واحدة
+  /// والقارئ واقف على صفحته، وتكون الصفحات جاهزة قبل أن يصل إليها.
+  void _preload(int number) {
     final book = widget.book;
-    for (final n in [number + 1, number - 1, number + 2, number - 2]) {
+    for (final d in const [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+      final n = number + d;
       if (n >= 1 && n <= book.pageCount) book.fonts.ensureLoaded(n).ignore();
     }
   }
@@ -61,13 +72,12 @@ class _MushafScreenState extends State<MushafScreen> {
         onTap: widget.onTap,
         child: NotificationListener<ScrollEndNotification>(
           onNotification: (_) {
-            _preload();
+            _onSettled();
             return false;
           },
           child: PageView.builder(
             controller: widget.controller,
             itemCount: widget.book.pageCount,
-            onPageChanged: _onPageChanged,
             // تُبنى الصفحتان المجاورتان مسبقًا فتكون جاهزة عند التقليب.
             allowImplicitScrolling: true,
             itemBuilder: (context, i) => RepaintBoundary(
