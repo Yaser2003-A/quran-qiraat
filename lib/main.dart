@@ -231,7 +231,7 @@ class _HomeShellState extends State<HomeShell> {
                     offset: _barsVisible ? Offset.zero : const Offset(0, 0.4),
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOut,
-                    child: _FloatingNav(selected: _tab, onSelect: _setTab),
+                    child: FloatingNav(selected: _tab, onSelect: _setTab),
                   ),
                 ),
               ),
@@ -287,8 +287,8 @@ class _Preparing extends StatelessWidget {
 }
 
 /// شريط التنقل فوق صفحة المصحف: مستدير وصغير، يطفو فوق أسفل الصفحة.
-class _FloatingNav extends StatelessWidget {
-  const _FloatingNav({required this.selected, required this.onSelect});
+class FloatingNav extends StatelessWidget {
+  const FloatingNav({super.key, required this.selected, required this.onSelect});
 
   final int selected;
   final ValueChanged<int> onSelect;

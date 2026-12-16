@@ -81,6 +81,13 @@ class _HafsPageBodyState extends State<_HafsPageBody> {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
+    // الخط محمّل مسبقًا في الغالب: تُرسم الصفحة مباشرة دون إطار انتظار.
+    if (widget.book.fonts.isLoaded(widget.number)) {
+      return _PageLines(
+        page: widget.book.repo.page(widget.number),
+        book: widget.book,
+      );
+    }
     return FutureBuilder<void>(
       future: widget.book.fonts.ensureLoaded(widget.number),
       builder: (context, snap) {

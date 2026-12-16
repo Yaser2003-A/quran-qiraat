@@ -20,6 +20,10 @@ class PageFonts {
   final http.Client _client;
   final String baseUrl;
   final Map<int, Future<void>> _loading = {};
+  final Set<int> _loaded = {};
+
+  /// خط الصفحة جاهز، فتُرسم مباشرة دون انتظار.
+  bool isLoaded(int page) => _loaded.contains(page);
 
   static String familyFor(int page) =>
       'QCF_P${page.toString().padLeft(3, '0')}';
@@ -38,6 +42,7 @@ class PageFonts {
     final loader = FontLoader(familyFor(page))
       ..addFont(Future.value(ByteData.sublistView(bytes)));
     await loader.load();
+    _loaded.add(page);
   }
 
   Future<Uint8List> _download(int page) async {

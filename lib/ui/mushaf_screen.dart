@@ -28,13 +28,25 @@ class MushafScreen extends StatefulWidget {
 }
 
 class _MushafScreenState extends State<MushafScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _preload());
+  }
+
   void _onPageChanged(int index) {
     widget.onPageChanged?.call();
     final number = index + 1;
     widget.progress.recordPage(number, widget.book.surahsOn(number));
+  }
+
+  /// يحمّل خطوط الصفحات المجاورة بعد أن يستقر التقليب، لا أثناءه، حتى لا
+  /// يزاحم تحميلُ الخط حركةَ الصفحة.
+  void _preload() {
+    if (!mounted || !widget.controller.hasClients) return;
+    final number = (widget.controller.page ?? 0).round() + 1;
     final book = widget.book;
-    // تحميل خط الصفحتين المجاورتين مسبقًا ليكون التقليب سلسًا.
-    for (final n in [number - 1, number + 1]) {
+    for (final n in [number + 1, number - 1, number + 2, number - 2]) {
       if (n >= 1 && n <= book.pageCount) book.fonts.ensureLoaded(n).ignore();
     }
   }
@@ -47,12 +59,21 @@ class _MushafScreenState extends State<MushafScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: PageView.builder(
-          controller: widget.controller,
-          itemCount: widget.book.pageCount,
-          onPageChanged: _onPageChanged,
-          itemBuilder: (context, i) =>
-              MushafPageView(book: widget.book, number: i + 1),
+        child: NotificationListener<ScrollEndNotification>(
+          onNotification: (_) {
+            _preload();
+            return false;
+          },
+          child: PageView.builder(
+            controller: widget.controller,
+            itemCount: widget.book.pageCount,
+            onPageChanged: _onPageChanged,
+            // تُبنى الصفحتان المجاورتان مسبقًا فتكون جاهزة عند التقليب.
+            allowImplicitScrolling: true,
+            itemBuilder: (context, i) => RepaintBoundary(
+              child: MushafPageView(book: widget.book, number: i + 1),
+            ),
+          ),
         ),
       ),
     );
