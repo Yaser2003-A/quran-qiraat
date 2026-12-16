@@ -117,10 +117,23 @@ class _PageHeader extends StatelessWidget {
       height: 36,
       child: Row(
         children: [
-          Expanded(child: Text('الجزء $juz', style: style)),
-          const RiwayaChip(),
+          // أسماء الأجزاء الطويلة («السادس والعشرون») تُصغَّر لتبقى في سطر.
           Expanded(
-            child: Text(surah, style: style, textAlign: TextAlign.end),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text('الجزء $juz', style: style, maxLines: 1),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const RiwayaChip(),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(surah, style: style, maxLines: 1),
+            ),
           ),
         ],
       ),
@@ -408,12 +421,14 @@ class SurahHeader extends StatelessWidget {
               border: Border.all(color: c.gold, width: 1.2),
               borderRadius: BorderRadius.circular(height),
             ),
+            // بخط الترويسة نفسه (المراعي)، لأن خط المصحف لا يناسب الاسم غير المشكول.
             child: Text(
-              'سُورَةُ $name',
+              'سورة $name',
               style: TextStyle(
-                fontFamily: 'KFGQPCHafs',
-                fontSize: height * 0.42,
-                height: 1.5,
+                fontFamily: 'Almarai',
+                fontWeight: FontWeight.w700,
+                fontSize: height * 0.34,
+                height: 1.6,
                 color: c.ink,
               ),
             ),

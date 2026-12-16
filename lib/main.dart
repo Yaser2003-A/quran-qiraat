@@ -216,7 +216,7 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
           ),
-          // فوق المصحف يطفو الشريط ويختفي، ولا يقتطع من مساحة الصفحة.
+          // فوق المصحف يطفو شريط صغير مستدير ويختفي، ولا يقتطع من مساحة الصفحة.
           if (_tab == 0)
             Positioned(
               left: 0,
@@ -224,11 +224,15 @@ class _HomeShellState extends State<HomeShell> {
               bottom: 0,
               child: IgnorePointer(
                 ignoring: !_barsVisible,
-                child: AnimatedSlide(
-                  offset: _barsVisible ? Offset.zero : const Offset(0, 1),
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  child: nav,
+                child: AnimatedOpacity(
+                  opacity: _barsVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: AnimatedSlide(
+                    offset: _barsVisible ? Offset.zero : const Offset(0, 0.4),
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    child: _FloatingNav(selected: _tab, onSelect: _setTab),
+                  ),
                 ),
               ),
             ),
@@ -276,6 +280,89 @@ class _Preparing extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// شريط التنقل فوق صفحة المصحف: مستدير وصغير، يطفو فوق أسفل الصفحة.
+class _FloatingNav extends StatelessWidget {
+  const _FloatingNav({required this.selected, required this.onSelect});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  static const _items = [
+    (Icons.menu_book, 'المصحف'),
+    (Icons.format_list_bulleted, 'الفهرس'),
+    (Icons.settings_outlined, 'الإعدادات'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(40, 0, 40, 14),
+        child: Material(
+          color: c.surface,
+          elevation: 6,
+          shadowColor: Colors.black.withValues(alpha: 0.25),
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
+            height: 60,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              border: Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => onSelect(i),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: i == selected
+                              ? AppColors.primary.withValues(alpha: 0.12)
+                              : null,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              _items[i].$1,
+                              size: 22,
+                              color: i == selected
+                                  ? AppColors.primary
+                                  : c.muted,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _items[i].$2,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: i == selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: i == selected
+                                    ? AppColors.primary
+                                    : c.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
