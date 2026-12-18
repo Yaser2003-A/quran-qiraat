@@ -44,7 +44,7 @@ class QiraatApp extends StatelessWidget {
         child: ListenableBuilder(
           listenable: settings,
           builder: (context, _) => MaterialApp(
-            title: 'القراءات العشر',
+            title: 'مصحف القراءات',
             debugShowCheckedModeBanner: false,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
