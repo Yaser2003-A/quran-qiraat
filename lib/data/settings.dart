@@ -1,6 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'screen_awake.dart';
 
 /// إعدادات التطبيق المحفوظة: المظهر، وتمييز مواضع الأصول.
 class AppSettings extends ChangeNotifier {
@@ -9,7 +10,6 @@ class AppSettings extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
   static const _usulKey = 'show_usul';
   static const _screenKey = 'keep_screen_on';
-  static const _screen = MethodChannel('qiraat/screen');
   final SharedPreferences _prefs;
 
   static Future<AppSettings> load() async =>
@@ -44,13 +44,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// يطبّق الخيار على الشاشة. يُستدعى عند بدء التطبيق وعند تغييره.
-  Future<void> applyKeepScreenOn() async {
-    try {
-      await _screen.invokeMethod<void>('keepOn', keepScreenOn);
-    } on MissingPluginException {
-      // غير متاح في هذه المنصة (الويب والاختبارات).
-    }
-  }
+  Future<void> applyKeepScreenOn() => ScreenAwake.setUserChoice(keepScreenOn);
 }
 
 /// يتيح الإعدادات لكل الشاشات، ويعيد بناء ما يعتمد عليها عند تغيّرها.

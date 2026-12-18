@@ -4,14 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/riwaya.dart';
 import '../data/riwaya_store.dart';
+import '../data/screen_awake.dart';
 import '../theme.dart';
+import 'mushaf_page_view.dart' show arabicDigits;
 import 'riwaya_sheet.dart';
 
-/// يقرر ما يظهر بعد شاشة البداية: اختيار الروايات وتحميلها إن لم تكن على
-/// الجهاز رواية، وإلا [home].
-///
-/// المصحف لا يعمل دون ملفات رواية، لذلك لا يدخل المستخدم واجهة القراءة قبل
-/// تحميل رواية واحدة على الأقل. لا يُفرض تحميل حفص.
+/// يقرر ما يظهر بعد شاشة البداية: تحميل بيانات المصحف إن لم تكتمل على
+/// الجهاز، وإلا [home]. المصحف لا يعمل دونها.
 class StartupGate extends StatefulWidget {
   const StartupGate({super.key, required this.store, required this.home});
 
@@ -22,7 +21,7 @@ class StartupGate extends StatefulWidget {
   State<StartupGate> createState() => _StartupGateState();
 }
 
-enum _Stage { splash, pick, home }
+enum _Stage { splash, download, home }
 
 class _StartupGateState extends State<StartupGate> {
   var _stage = _Stage.splash;
@@ -42,7 +41,7 @@ class _StartupGateState extends State<StartupGate> {
     ]);
     if (!mounted) return;
     setState(() {
-      _stage = widget.store.installed.isEmpty ? _Stage.pick : _Stage.home;
+      _stage = widget.store.ready ? _Stage.home : _Stage.download;
     });
   }
 
@@ -50,9 +49,9 @@ class _StartupGateState extends State<StartupGate> {
   Widget build(BuildContext context) {
     final child = switch (_stage) {
       _Stage.splash => const SplashView(key: ValueKey('splash')),
-      _Stage.pick => RiwayaPickerScreen(
-        key: const ValueKey('pick'),
-        onContinue: () => setState(() => _stage = _Stage.home),
+      _Stage.download => DownloadScreen(
+        key: const ValueKey('download'),
+        onDone: () => setState(() => _stage = _Stage.home),
       ),
       _Stage.home => KeyedSubtree(
         key: const ValueKey('home'),
@@ -94,81 +93,155 @@ class SplashView extends StatelessWidget {
   }
 }
 
-/// أول تشغيل: يختار المستخدم الروايات التي يريدها ويحمّلها.
-class RiwayaPickerScreen extends StatelessWidget {
-  const RiwayaPickerScreen({super.key, required this.onContinue});
+/// أول تشغيل: يوافق المستخدم على تحميل بيانات المصحف كاملة، فتتاح الروايات
+/// الست كلها. يُكمل التحميل من حيث توقف إن انقطع أو أُغلق التطبيق.
+class DownloadScreen extends StatefulWidget {
+  const DownloadScreen({super.key, required this.onDone});
 
-  final VoidCallback onContinue;
+  final VoidCallback onDone;
+
+  @override
+  State<DownloadScreen> createState() => _DownloadScreenState();
+}
+
+class _DownloadScreenState extends State<DownloadScreen>
+    with WidgetsBindingObserver {
+  RiwayaStore? _store;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = RiwayaScope.of(context);
+    if (_store != store) {
+      _store?.removeListener(_onStore);
+      _store = store..addListener(_onStore);
+    }
+  }
+
+  void _onStore() {
+    final store = _store!;
+    if (store.ready) {
+      ScreenAwake.setDownloading(false);
+      widget.onDone();
+    }
+  }
+
+  /// إن انقطع التحميل والتطبيق في الخلفية، يُستأنف عند العودة إليه.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final store = _store;
+    if (state == AppLifecycleState.resumed &&
+        store != null &&
+        store.download?.error != null) {
+      _start();
+    }
+  }
+
+  void _start() {
+    ScreenAwake.setDownloading(true);
+    _store!.installAll();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _store?.removeListener(_onStore);
+    ScreenAwake.setDownloading(false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
     final store = RiwayaScope.of(context);
-    final ready = store.installed.isNotEmpty;
+    final dl = store.download;
+    final downloading = dl != null && dl.error == null;
+    final failed = dl?.error != null;
+    final resumed = store.downloadedFraction > 0;
+    final fraction = dl?.fraction ?? store.downloadedFraction;
+    final remainingMb = pageFontsApproxMb * (1 - store.downloadedFraction);
+
+    final String label;
+    if (downloading) {
+      label = 'جارٍ التحميل ${arabicDigits((fraction * 100).floor())}٪';
+    } else if (failed) {
+      label = 'انقطع التحميل، أعد المحاولة';
+    } else if (resumed) {
+      label = 'متابعة التحميل';
+    } else {
+      label = 'موافق، ابدأ التحميل';
+    }
+
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-                children: [
-                  Center(
-                    child: Image.asset(
-                      'assets/splash/splash.png',
-                      width: 96,
-                      height: 96,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'اختر الروايات',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: c.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'حمّل رواية واحدة على الأقل لتبدأ القراءة. بعد التحميل '
-                    'يعمل المصحف دون إنترنت، ويمكنك إضافة روايات أو حذفها '
-                    'لاحقًا من الإعدادات.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.7, color: c.muted),
-                  ),
-                  const SizedBox(height: 20),
-                  for (final r in riwayat) ...[
-                    RiwayaDownloadTile(riwaya: r, allowDelete: false),
-                    const SizedBox(height: 10),
-                  ],
-                  Text(
-                    'رواية حفص تُعرض بخطوط صفحات المصحف المطبوع، لذلك حجمها أكبر.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: c.muted),
-                  ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          child: Column(
+            children: [
+              const Spacer(),
+              Image.asset('assets/splash/splash.png', width: 112, height: 112),
+              const SizedBox(height: 20),
+              Text(
+                'تحميل بيانات المصحف',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: c.ink,
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: SizedBox(
+              const SizedBox(height: 10),
+              Text(
+                'يحتاج المصحف إلى تحميل صفحاته مرة واحدة '
+                '(نحو ${MushafDataTile.formatMb(remainingMb)}). '
+                'بعدها تتاح الروايات الست كلها: حفص وشعبة وورش وقالون '
+                'والدوري والسوسي، ويعمل التطبيق دون إنترنت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, height: 1.8, color: c.muted),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'يُفضَّل الاتصال بشبكة Wi-Fi. تبقى الشاشة مضاءة أثناء التحميل، '
+                'وإن انقطع يُكمل من حيث توقف.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, height: 1.7, color: c.muted),
+              ),
+              const SizedBox(height: 24),
+              if (downloading || resumed || failed)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: fraction,
+                    minHeight: 6,
+                    color: AppColors.primary,
+                    backgroundColor: c.border,
+                  ),
+                ),
+              const Spacer(),
+              SizedBox(
                 width: double.infinity,
                 height: 44,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: c.border,
-                    disabledForegroundColor: c.muted,
+                    disabledBackgroundColor: AppColors.primary.withValues(
+                      alpha: 0.85,
+                    ),
+                    disabledForegroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: ready ? onContinue : null,
+                  onPressed: downloading ? null : _start,
                   child: Text(
-                    ready ? 'ابدأ القراءة' : 'حمّل رواية لتبدأ',
+                    label,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -176,8 +249,8 @@ class RiwayaPickerScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

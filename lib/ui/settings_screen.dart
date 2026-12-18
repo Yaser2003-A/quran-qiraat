@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/riwaya.dart';
 import '../data/settings.dart';
 import '../theme.dart';
 import 'riwaya_sheet.dart';
@@ -127,14 +126,13 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'حمّل ما تريد من الروايات أو احذف ما لا تحتاجه. تبقى رواية واحدة على الأقل.',
+              'الروايات كلها تُعرض على صفحات المصحف نفسها، فهي محمّلة معًا '
+              'ويعمل المصحف دون إنترنت. للتبديل بين الروايات المس اسم الرواية '
+              'أعلى الصفحة.',
               style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
             ),
             const SizedBox(height: 10),
-            for (final r in riwayat) ...[
-              RiwayaDownloadTile(riwaya: r),
-              const SizedBox(height: 10),
-            ],
+            const MushafDataTile(),
           ],
         ),
       ),
