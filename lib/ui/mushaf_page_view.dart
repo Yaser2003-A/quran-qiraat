@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/mushaf_data.dart';
 import '../data/mushaf_book.dart';
-import '../data/page_fonts.dart';
 import '../data/riwaya.dart';
 import '../data/settings.dart';
 import '../theme.dart';
+import 'page_renderer.dart';
 import 'riwaya_sheet.dart';
 
 // البسملة بخط الصفحة الأولى من مصحف المدينة (QCF V2)، مقتطعًا في Bismillah.ttf.
@@ -30,10 +30,18 @@ String arabicDigits(int n) => n
 
 /// صفحة واحدة من المصحف: ترويسة الجزء والسورة، ثم الأسطر، ثم رقم الصفحة.
 class MushafPageView extends StatelessWidget {
-  const MushafPageView({super.key, required this.book, required this.number});
+  const MushafPageView({
+    super.key,
+    required this.book,
+    required this.number,
+    this.onTap,
+  });
 
   final MushafBook book;
   final int number;
+
+  /// لمسة على الصفحة خارج مواضع الخلاف.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +60,7 @@ class MushafPageView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Expanded(
-                child: _HafsPageBody(book: b, number: number),
+                child: _HafsPageBody(book: b, number: number, onTap: onTap),
               ),
               const SizedBox(height: 6),
               Row(
@@ -71,10 +79,11 @@ class MushafPageView extends StatelessWidget {
 
 /// صفحة حفص: تنتظر خط الصفحة ثم ترسم أسطرها.
 class _HafsPageBody extends StatefulWidget {
-  const _HafsPageBody({required this.book, required this.number});
+  const _HafsPageBody({required this.book, required this.number, this.onTap});
 
   final MushafBook book;
   final int number;
+  final VoidCallback? onTap;
 
   @override
   State<_HafsPageBody> createState() => _HafsPageBodyState();
@@ -89,6 +98,7 @@ class _HafsPageBodyState extends State<_HafsPageBody> {
       return _PageLines(
         page: widget.book.repo.page(widget.number),
         book: widget.book,
+        onTap: widget.onTap,
       );
     }
     return FutureBuilder<void>(
@@ -103,6 +113,7 @@ class _HafsPageBodyState extends State<_HafsPageBody> {
         return _PageLines(
           page: widget.book.repo.page(widget.number),
           book: widget.book,
+          onTap: widget.onTap,
         );
       },
     );
@@ -151,118 +162,74 @@ class _PageHeader extends StatelessWidget {
   }
 }
 
+/// أسطر الصفحة: الكلمات مرسومة مسبقًا في صورة واحدة ([PageRenderer])،
+/// وفوقها شريط اسم السورة والبسملة في مواضع أسطرها.
 class _PageLines extends StatelessWidget {
-  const _PageLines({required this.page, required this.book});
+  const _PageLines({required this.page, required this.book, this.onTap});
 
   final MushafPage page;
   final MushafBook book;
-
-  MushafRepository get repo => book.repo;
-
-  /// الصفحتان الأولى والثانية مزخرفتان وأسطرهما متوسطة غير ممتدة.
-  bool get _isOpeningPage => page.number <= 2;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
+    final showUsul = SettingsScope.of(context).showUsul;
     return LayoutBuilder(
       builder: (context, box) {
-        // أطول سطر في المصحف قرابة ١٥٫٨ ضعف حجم الخط.
-        final byWidth = box.maxWidth / 16.2;
-        final slot = box.maxHeight / 15;
-        final fontSize = byWidth.clamp(10.0, slot * 0.62);
-        final family = PageFonts.familyFor(page.number);
+        final size = box.biggest;
+        final spec = PageRenderSpec.of(context, size, showUsul);
+        PageRenderer.lastSpec = spec;
+        final rendered = PageRenderer.render(book, page.number, spec);
+        final g = PageGeometry(page, size);
 
-        Widget line(MushafLine l) {
-          switch (l.type) {
-            case LineType.surahHeader:
-              return SurahHeader(surah: l.surah!, height: slot);
-            case LineType.basmala:
-              return Center(
-                child: Text(
-                  _basmala,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'Bismillah',
-                    fontSize: fontSize,
-                    color: c.ink,
-                  ),
-                ),
-              );
-            case LineType.text:
-              return Row(
-                mainAxisAlignment: l.centered
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.spaceBetween,
-                children: [
-                  for (var i = 0; i < l.words.length; i++)
-                    _word(context, l.words, i, family, fontSize, l.centered),
-                ],
-              );
-          }
+        final overlays = <Widget>[];
+        for (var i = 0; i < page.lines.length; i++) {
+          final l = page.lines[i];
+          if (l.type == LineType.text) continue;
+          overlays.add(
+            Positioned(
+              top: g.lineTop(i),
+              left: 0,
+              right: 0,
+              height: g.slot,
+              child: l.type == LineType.surahHeader
+                  ? SurahHeader(surah: l.surah!, height: g.slot)
+                  : Center(
+                      child: Text(
+                        _basmala,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: 'Bismillah',
+                          fontSize: g.fontSize,
+                          color: c.ink,
+                        ),
+                      ),
+                    ),
+            ),
+          );
         }
 
-        final lines = [
-          for (final l in page.lines) SizedBox(height: slot, child: line(l)),
-        ];
-        return Column(
-          mainAxisAlignment: _isOpeningPage
-              ? MainAxisAlignment.center
-              : MainAxisAlignment.start,
-          children: lines,
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final loc = rendered.hitTest(d.localPosition);
+            if (loc == null) {
+              onTap?.call();
+            } else {
+              showKhilafSheet(context, book, loc, book.khilaf[loc]!);
+            }
+          },
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(painter: RenderedPagePainter(rendered)),
+              ),
+              ...overlays,
+            ],
+          ),
         );
       },
-    );
-  }
-}
-
-extension on _PageLines {
-  /// كلمة من خط الصفحة. موضع الخلاف يُلوَّن ويفتح بطاقة الخلاف عند لمسه.
-  /// رقم الآية يشارك آخر كلمة في موضعها، فلا يُلوَّن إلا الكلمة نفسها.
-  Widget _word(
-    BuildContext context,
-    List<MushafWord> words,
-    int i,
-    String family,
-    double fontSize,
-    bool centered,
-  ) {
-    final c = Theme.of(context).extension<MushafColors>()!;
-    final w = words[i];
-    final isWord = i == 0 || words[i - 1].location != w.location;
-    final reading = isWord ? book.readingAt(w.location) : null;
-    final shown =
-        reading != null &&
-        (reading.isFarsh || SettingsScope.of(context).showUsul);
-    Widget text = Text(
-      w.glyph,
-      textDirection: TextDirection.rtl,
-      style: TextStyle(
-        fontFamily: family,
-        fontSize: _isOpeningPage ? fontSize * 1.1 : fontSize,
-        color: !shown
-            ? c.ink
-            : reading.isFarsh
-            ? c.khilaf
-            : c.usul,
-        height: 1,
-      ),
-    );
-    if (shown) {
-      text = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => showKhilafSheet(
-          context,
-          book,
-          w.location,
-          book.khilaf[w.location]!,
-        ),
-        child: text,
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: centered ? fontSize * 0.12 : 0),
-      child: text,
     );
   }
 }

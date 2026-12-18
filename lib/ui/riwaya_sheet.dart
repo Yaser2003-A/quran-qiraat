@@ -61,7 +61,6 @@ Future<void> showRiwayaSheet(BuildContext context) {
     context: context,
     showDragHandle: true,
     builder: (context) {
-      final c = Theme.of(context).extension<MushafColors>()!;
       return ListenableBuilder(
         listenable: store,
         builder: (context, _) => SafeArea(
@@ -93,13 +92,6 @@ Future<void> showRiwayaSheet(BuildContext context) {
                       ),
                   ],
                 ),
-                if (store.installed.length < riwayat.length) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'الروايات الباهتة غير محمّلة، ويمكنك تحميلها من الإعدادات.',
-                    style: TextStyle(fontSize: 13, color: c.muted),
-                  ),
-                ],
               ],
             ),
           ),
@@ -158,16 +150,9 @@ class _RiwayaButton extends StatelessWidget {
   }
 }
 
-/// صف رواية في قوائم التحميل: الاسم والحجم، وزر تحميل أو حذف، وشريط تقدم.
-class RiwayaDownloadTile extends StatelessWidget {
-  const RiwayaDownloadTile({
-    super.key,
-    required this.riwaya,
-    this.allowDelete = true,
-  });
-
-  final RiwayaInfo riwaya;
-  final bool allowDelete;
+/// بيانات المصحف في الإعدادات: حالتها وحجمها على الجهاز.
+class MushafDataTile extends StatelessWidget {
+  const MushafDataTile({super.key});
 
   static String formatMb(double mb) {
     if (mb >= 10) return '${arabicDigits(mb.round())} م.ب';
@@ -179,58 +164,6 @@ class RiwayaDownloadTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
     final store = RiwayaScope.of(context);
-    final installed = store.isInstalled(riwaya.id);
-    final dl = store.download(riwaya.id);
-    final downloading = dl != null && dl.error == null;
-    final canDelete = allowDelete && installed && store.installed.length > 1;
-
-    // الروايات كلها تُعرض على صفحات حفص، فإن كانت إحداها محمّلة فالبقية
-    // لا تحتاج تحميلًا.
-    final sharesPages = riwayat.any(
-      (o) => o.id != riwaya.id && store.isInstalled(o.id),
-    );
-
-    final String status;
-    if (downloading) {
-      status = 'جارٍ التحميل ${arabicDigits((dl.fraction * 100).floor())}٪';
-    } else if (dl?.error != null) {
-      status = 'انقطع التحميل، حاول مرة أخرى';
-    } else if (installed) {
-      status = 'محمّلة';
-    } else if (sharesPages) {
-      status = 'لا تحتاج تحميلًا، صفحات المصحف محمّلة';
-    } else {
-      status = 'حجم التحميل ${formatMb(pageFontsApproxMb.toDouble())}';
-    }
-
-    Widget action;
-    if (downloading) {
-      action = SizedBox(
-        width: 28,
-        height: 28,
-        child: CircularProgressIndicator(
-          value: dl.fraction == 0 ? null : dl.fraction,
-          strokeWidth: 3,
-          color: AppColors.primary,
-          backgroundColor: c.border,
-        ),
-      );
-    } else if (!installed) {
-      action = _SmallButton(
-        label: dl?.error != null ? 'إعادة' : 'تحميل',
-        filled: true,
-        onTap: () => store.install(riwaya.id),
-      );
-    } else if (canDelete) {
-      action = _SmallButton(
-        label: 'حذف',
-        filled: false,
-        onTap: () => _confirmDelete(context, store),
-      );
-    } else {
-      action = Icon(Icons.check_circle, color: AppColors.primary, size: 26);
-    }
-
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
@@ -238,113 +171,35 @@ class RiwayaDownloadTile extends StatelessWidget {
         border: Border.all(color: c.border),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              _Dot(riwaya.color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      riwaya.fullName,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: c.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      status,
-                      style: TextStyle(fontSize: 12.5, color: c.muted),
-                    ),
-                  ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'الروايات الست',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
+                  ),
                 ),
-              ),
-              action,
-            ],
-          ),
-          if (downloading) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: dl.fraction,
-                minHeight: 6,
-                color: AppColors.primary,
-                backgroundColor: c.border,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Future<void> _confirmDelete(BuildContext context, RiwayaStore store) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('حذف رواية ${riwaya.name}؟'),
-        content: const Text(
-          'ستُزال من رواياتك، ويمكنك إضافتها مرة أخرى متى شئت. '
-          'صفحات المصحف تبقى على جهازك لأن الروايات الأخرى تستخدمها.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await store.remove(riwaya.id);
-  }
-}
-
-class _SmallButton extends StatelessWidget {
-  const _SmallButton({
-    required this.label,
-    required this.filled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool filled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).extension<MushafColors>()!;
-    return Material(
-      color: filled ? AppColors.primary : c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: filled ? AppColors.primary : c.border),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: filled ? Colors.white : c.ink,
+                const SizedBox(height: 3),
+                FutureBuilder<int>(
+                  future: store.sizeOnDisk(),
+                  builder: (context, snap) => Text(
+                    snap.hasData
+                        ? 'محمّلة على جهازك · ${formatMb(snap.data! / 1048576)}'
+                        : 'محمّلة على جهازك',
+                    style: TextStyle(fontSize: 12.5, color: c.muted),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
+          Icon(Icons.check_circle, color: AppColors.primary, size: 26),
+        ],
       ),
     );
   }

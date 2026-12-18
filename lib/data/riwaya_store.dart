@@ -10,16 +10,18 @@ import 'page_fonts.dart';
 import 'reading_progress.dart';
 import 'riwaya.dart';
 
-/// حالة تنزيل رواية جارٍ تنزيلها.
+/// حالة تنزيل بيانات المصحف.
 class DownloadState {
   const DownloadState(this.fraction, {this.error});
   final double fraction;
   final Object? error;
 }
 
-/// يدير الروايات المحمّلة على الجهاز: التنزيل والحذف والاختيار وفتح المصحف.
+/// يدير بيانات المصحف على الجهاز: تنزيلها، واختيار الرواية، وفتح المصحف.
 ///
-/// كل رواية مستقلة، ولا يلزم تنزيل حفص. يشترط التطبيق رواية واحدة على الأقل.
+/// الروايات الست كلها تُعرض على صفحات حفص بخطوط الصفحات نفسها، ولا يختلف
+/// بينها إلا مواضع الخلاف المضمّنة في التطبيق. لذلك تُنزَّل البيانات مرة واحدة
+/// فتصبح الروايات كلها متاحة.
 class RiwayaStore extends ChangeNotifier {
   RiwayaStore({
     required this.prefs,
@@ -33,25 +35,32 @@ class RiwayaStore extends ChangeNotifier {
 
   static const _currentKey = 'riwaya';
 
-  final Set<RiwayaId> _installed = {};
-  final Map<RiwayaId, DownloadState> _downloads = {};
+  bool _ready = false;
+  int _missing = PageFonts.pageCount;
+  DownloadState? _download;
   final Map<RiwayaId, Future<MushafBook>> _books = {};
   final Map<RiwayaId, ReadingProgress> _progress = {};
 
-  Set<RiwayaId> get installed => Set.unmodifiable(_installed);
-  bool isInstalled(RiwayaId id) => _installed.contains(id);
-  DownloadState? download(RiwayaId id) => _downloads[id];
+  /// بيانات المصحف كاملة على الجهاز.
+  bool get ready => _ready;
 
-  /// الرواية المعروضة: المختارة إن كانت محمّلة، وإلا أول رواية محمّلة.
+  /// نسبة ما على الجهاز من البيانات، لمتابعة تحميل انقطع.
+  double get downloadedFraction => 1 - _missing / PageFonts.pageCount;
+
+  Set<RiwayaId> get installed =>
+      _ready ? {for (final r in riwayat) r.id} : const {};
+  bool isInstalled(RiwayaId id) => _ready;
+
+  /// التحميل الجاري أو الذي انقطع، وإلا null.
+  DownloadState? get download => _download;
+
+  /// الرواية المعروضة: المختارة، وإلا حفص.
   RiwayaId? get current {
-    final saved = RiwayaId.values
-        .where((r) => r.name == prefs.getString(_currentKey))
-        .firstOrNull;
-    if (saved != null && isInstalled(saved)) return saved;
-    for (final r in riwayat) {
-      if (isInstalled(r.id)) return r.id;
-    }
-    return null;
+    if (!_ready) return null;
+    return RiwayaId.values
+            .where((r) => r.name == prefs.getString(_currentKey))
+            .firstOrNull ??
+        RiwayaId.hafs;
   }
 
   Future<void> select(RiwayaId id) async {
@@ -71,26 +80,15 @@ class RiwayaStore extends ChangeNotifier {
 
   /// يتحقق من الملفات الموجودة على الجهاز.
   Future<void> refresh() async {
-    _installed.clear();
-    for (final r in riwayat) {
-      if (await _hasFiles(r)) _installed.add(r.id);
-    }
+    _missing = (await hafsFonts.missingPages()).length;
+    _ready = _missing == 0;
     notifyListeners();
   }
 
-  /// كل الروايات تشترك في خطوط الصفحات، فيُحفظ لكل رواية هل اختارها
-  /// المستخدم. حفص مختارة افتراضيًا لمن نزّل الخطوط قبل إضافة الروايات.
-  String _enabledKey(RiwayaId id) => 'enabled_${id.name}';
-  bool _enabled(RiwayaId id) =>
-      prefs.getBool(_enabledKey(id)) ?? id == RiwayaId.hafs;
-
-  Future<bool> _hasFiles(RiwayaInfo r) async =>
-      _enabled(r.id) && (await hafsFonts.missingPages()).isEmpty;
-
-  /// ينزّل خطوط الصفحات إن نقصت، ويحدّث نسبة التقدم أثناء ذلك.
-  Future<void> install(RiwayaId id) async {
-    if (_downloads[id] != null && _downloads[id]!.error == null) return;
-    _downloads[id] = const DownloadState(0);
+  /// ينزّل ما نقص من بيانات المصحف، ويُكمل من حيث توقف إن انقطع.
+  Future<void> installAll() async {
+    if (_download != null && _download!.error == null) return;
+    _download = DownloadState(downloadedFraction);
     notifyListeners();
     try {
       var missing = await hafsFonts.missingPages();
@@ -98,42 +96,24 @@ class RiwayaStore extends ChangeNotifier {
       await hafsFonts.downloadAll(
         missing,
         onProgress: (done, _) {
-          _downloads[id] = DownloadState(
-            (already + done) / PageFonts.pageCount,
-          );
+          _missing = PageFonts.pageCount - already - done;
+          _download = DownloadState(downloadedFraction);
           notifyListeners();
         },
       );
       missing = await hafsFonts.missingPages();
+      _missing = missing.length;
       if (missing.isNotEmpty) throw StateError('بقيت صفحات ناقصة');
-      if (prefs.getBool(_enabledKey(RiwayaId.hafs)) == null) {
-        // من يختار رواية غير حفص لا تظهر له حفص محمّلة.
-        await prefs.setBool(_enabledKey(RiwayaId.hafs), id == RiwayaId.hafs);
-      }
-      await prefs.setBool(_enabledKey(id), true);
-      _downloads.remove(id);
-      _installed.add(id);
+      _download = null;
+      _ready = true;
     } catch (e) {
-      _downloads[id] = DownloadState(_downloads[id]?.fraction ?? 0, error: e);
+      _download = DownloadState(downloadedFraction, error: e);
     }
     notifyListeners();
   }
 
-  /// يزيل الرواية. لا يُسمح بإزالة آخر رواية محمّلة، وتُحذف خطوط الصفحات
-  /// فقط إن لم تبق رواية تحتاجها.
-  Future<void> remove(RiwayaId id) async {
-    if (_installed.length <= 1 && isInstalled(id)) {
-      throw StateError('يجب إبقاء رواية واحدة على الأقل');
-    }
-    _installed.remove(id);
-    _books.remove(id);
-    await prefs.setBool(_enabledKey(id), false);
-    if (_installed.isEmpty) await hafsFonts.deleteAll();
-    notifyListeners();
-  }
-
-  /// حجم الملفات على الجهاز بالبايت. الروايات كلها تشترك في خطوط الصفحات.
-  Future<int> sizeOnDisk(RiwayaId id) => hafsFonts.sizeOnDisk();
+  /// حجم بيانات المصحف على الجهاز بالبايت.
+  Future<int> sizeOnDisk() => hafsFonts.sizeOnDisk();
 
   /// يفتح مصحف الرواية: صفحات حفص مع مواضع الخلاف.
   Future<MushafBook> book(RiwayaId id) => _books.putIfAbsent(

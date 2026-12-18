@@ -9,28 +9,29 @@ import 'package:quran_qiraat/ui/riwaya_sheet.dart';
 import 'package:quran_qiraat/ui/startup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// مخزن لا يلمس الملفات: الروايات المحمّلة محددة مسبقًا.
+/// مخزن لا يلمس الملفات: حالة البيانات محددة مسبقًا.
 class _FakeStore extends RiwayaStore {
   _FakeStore(SharedPreferences prefs, MushafRepository repo, this.preinstalled)
     : super(prefs: prefs, hafsRepo: repo, hafsFonts: PageFonts());
 
-  final Set<RiwayaId> preinstalled;
-  final Set<RiwayaId> _have = {};
+  final bool preinstalled;
+  bool _have = false;
 
   @override
-  Set<RiwayaId> get installed => _have;
+  bool get ready => _have;
   @override
-  bool isInstalled(RiwayaId id) => _have.contains(id);
+  Set<RiwayaId> get installed =>
+      _have ? {for (final r in riwayat) r.id} : const {};
 
   @override
   Future<void> refresh() async {
-    _have.addAll(preinstalled);
+    _have = preinstalled;
     notifyListeners();
   }
 
   @override
-  Future<void> install(RiwayaId id) async {
-    _have.add(id);
+  Future<void> installAll() async {
+    _have = true;
     notifyListeners();
   }
 }
@@ -38,7 +39,7 @@ class _FakeStore extends RiwayaStore {
 late MushafRepository repo;
 late SharedPreferences prefs;
 
-Widget _app(Set<RiwayaId> installed) {
+Widget _app(bool installed) {
   final store = _FakeStore(prefs, repo, installed);
   return RiwayaScope(
     store: store,
@@ -61,24 +62,23 @@ void main() {
     repo = await MushafRepository.load();
   });
 
-  testWidgets('يطلب تحميل رواية واحدة على الأقل قبل القراءة', (tester) async {
-    await tester.pumpWidget(_app({}));
+  testWidgets('يطلب الموافقة على تحميل البيانات كاملة قبل القراءة', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(false));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('اختر الروايات'), findsOneWidget);
+    expect(find.text('تحميل بيانات المصحف'), findsOneWidget);
     expect(find.text('HOME'), findsNothing);
-    expect(find.text('حمّل رواية لتبدأ'), findsOneWidget);
 
-    // تحميل ورش وحدها يكفي، دون حفص.
-    await tester.tap(find.text('تحميل').at(2));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ابدأ القراءة'));
+    // لا يبدأ التحميل إلا بعد الموافقة، ثم يدخل المصحف تلقائيًا.
+    await tester.tap(find.text('موافق، ابدأ التحميل'));
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
   });
 
-  testWidgets('يدخل مباشرة إن كانت على الجهاز رواية', (tester) async {
-    await tester.pumpWidget(_app({RiwayaId.qaloon}));
+  testWidgets('يدخل مباشرة إن كانت البيانات على الجهاز', (tester) async {
+    await tester.pumpWidget(_app(true));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);

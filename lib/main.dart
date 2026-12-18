@@ -24,7 +24,9 @@ Future<void> main() async {
     hafsRepo: repo,
     hafsFonts: PageFonts(),
   );
-  runApp(QiraatApp(store: store, settings: AppSettings(prefs)));
+  final settings = AppSettings(prefs);
+  settings.applyKeepScreenOn().ignore();
+  runApp(QiraatApp(store: store, settings: settings));
 }
 
 class QiraatApp extends StatelessWidget {
@@ -156,28 +158,6 @@ class _HomeShellState extends State<HomeShell> {
   Widget _scaffold(RiwayaId id, AsyncSnapshot<MushafBook> snap) {
     final book = snap.data?.info.id == id ? snap.data : null;
     final progress = _store.progressFor(id);
-    final nav = NavigationBar(
-      height: 64,
-      selectedIndex: _tab,
-      onDestinationSelected: _setTab,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.menu_book_outlined),
-          selectedIcon: Icon(Icons.menu_book),
-          label: 'المصحف',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.format_list_bulleted),
-          label: 'الفهرس',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          selectedIcon: Icon(Icons.settings),
-          label: 'الإعدادات',
-        ),
-      ],
-    );
-
     Widget readingTab;
     Widget indexTab;
     if (book != null) {
@@ -238,7 +218,11 @@ class _HomeShellState extends State<HomeShell> {
             ),
         ],
       ),
-      bottomNavigationBar: _tab == 0 ? null : nav,
+      // الشريط نفسه في كل الواجهات: يطفو فوق المصحف ويختفي، وفي الفهرس
+      // والإعدادات ثابت أسفل الشاشة لا يغطي المحتوى.
+      bottomNavigationBar: _tab == 0
+          ? null
+          : FloatingNav(selected: _tab, onSelect: _setTab),
     );
   }
 }
