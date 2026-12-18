@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/mushaf_book.dart';
 import '../data/reading_progress.dart';
 import 'mushaf_page_view.dart';
+import 'page_renderer.dart';
 
 /// يقلّب صفحات المصحف من اليمين إلى اليسار، ويحفظ موضع القراءة عند كل صفحة.
 class MushafScreen extends StatefulWidget {
@@ -54,12 +55,17 @@ class _MushafScreenState extends State<MushafScreen> {
 
   /// يحمّل خطوط الصفحات القريبة دفعة واحدة، فتقع إعادة القياس مرة واحدة
   /// والقارئ واقف على صفحته، وتكون الصفحات جاهزة قبل أن يصل إليها.
+  /// ثم تُرسم الصفحات الثلاث على كل جانب في أوقات الفراغ، فيكون التقليب
+  /// عرضًا لصور جاهزة.
   void _preload(int number) {
     final book = widget.book;
-    for (final d in const [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+    for (final d in const [4, -4, 5, -5, 6, -6]) {
       final n = number + d;
       if (n >= 1 && n <= book.pageCount) book.fonts.ensureLoaded(n).ignore();
     }
+    PageRenderer.prerender(book, [
+      for (final d in const [1, -1, 2, -2, 3, -3]) number + d,
+    ]);
   }
 
   @override
@@ -81,7 +87,11 @@ class _MushafScreenState extends State<MushafScreen> {
             // تُبنى الصفحتان المجاورتان مسبقًا فتكون جاهزة عند التقليب.
             allowImplicitScrolling: true,
             itemBuilder: (context, i) => RepaintBoundary(
-              child: MushafPageView(book: widget.book, number: i + 1),
+              child: MushafPageView(
+                book: widget.book,
+                number: i + 1,
+                onTap: widget.onTap,
+              ),
             ),
           ),
         ),
