@@ -24,7 +24,9 @@ Future<void> main() async {
     hafsRepo: repo,
     hafsFonts: PageFonts(),
   );
-  runApp(QiraatApp(store: store, settings: AppSettings(prefs)));
+  final settings = AppSettings(prefs);
+  settings.applyKeepScreenOn().ignore();
+  runApp(QiraatApp(store: store, settings: settings));
 }
 
 class QiraatApp extends StatelessWidget {

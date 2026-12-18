@@ -86,6 +86,38 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 28),
             Text(
+              'الشاشة',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.muted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'إبقاء الشاشة مضاءة أثناء القراءة دون أن تنطفئ تلقائيًا.',
+              style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final (value, label) in const [
+                  (true, 'مضاءة دائمًا'),
+                  (false, 'حسب الجهاز'),
+                ]) ...[
+                  Expanded(
+                    child: AppToggleButton(
+                      label: label,
+                      selected: settings.keepScreenOn == value,
+                      onTap: () => settings.setKeepScreenOn(value),
+                    ),
+                  ),
+                  if (value) const SizedBox(width: 8),
+                ],
+              ],
+            ),
+            const SizedBox(height: 28),
+            Text(
               'الروايات',
               style: TextStyle(
                 fontSize: 13,

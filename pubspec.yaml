@@ -1,7 +1,7 @@
 name: quran_qiraat
 description: "تطبيق القراءات العشر: مصحف بصفحات المدينة مع تمييز الخلاف بين الروايات."
 publish_to: 'none'
-version: 0.5.4+9
+version: 0.5.5+10
 
 environment:
   sdk: ^3.14.3

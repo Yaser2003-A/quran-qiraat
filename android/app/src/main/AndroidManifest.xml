@@ -3,7 +3,11 @@
     <application
         android:label="القراءات"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:hasFragileUserData="true">
+        <!-- hasFragileUserData: عند حذف التطبيق يعرض أندرويد (١٠ فأحدث) خيار
+             «الاحتفاظ ببيانات التطبيق»، فتبقى الروايات المحمّلة وموضع القراءة
+             ويستعيدها التطبيق إن ثُبِّت من جديد دون تحميلها مرة أخرى. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
