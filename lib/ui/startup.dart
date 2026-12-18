@@ -79,7 +79,7 @@ class SplashView extends StatelessWidget {
             Image.asset('assets/splash/splash.png', width: 192, height: 192),
             const SizedBox(height: 20),
             Text(
-              'القراءات العشر',
+              'مصحف القراءات',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
