@@ -54,7 +54,7 @@ class RiwayaChip extends StatelessWidget {
   }
 }
 
-/// قائمة التبديل بين الروايات المحمّلة.
+/// قائمة التبديل بين الروايات التي اختارها المستخدم.
 Future<void> showRiwayaSheet(BuildContext context) {
   final store = RiwayaScope.of(context);
   return showModalBottomSheet<void>(
@@ -79,7 +79,7 @@ Future<void> showRiwayaSheet(BuildContext context) {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final r in riwayat)
+                    for (final r in store.chosenList)
                       _RiwayaButton(
                         riwaya: r,
                         selected: store.current == r.id,
@@ -106,11 +106,15 @@ class _RiwayaButton extends StatelessWidget {
     required this.riwaya,
     required this.selected,
     this.onTap,
+    this.label,
   });
 
   final RiwayaInfo riwaya;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// النص الظاهر، وإلا الاسم القصير.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +139,7 @@ class _RiwayaButton extends StatelessWidget {
               _Dot(selected ? Colors.white : riwaya.color),
               const SizedBox(width: 6),
               Text(
-                riwaya.name,
+                label ?? riwaya.name,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
@@ -146,6 +150,48 @@ class _RiwayaButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// اختيار عدة روايات: المختارة بلون التطبيق، ولا بد من رواية واحدة على الأقل.
+class RiwayatPicker extends StatelessWidget {
+  const RiwayatPicker({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final Set<RiwayaId> selected;
+  final ValueChanged<Set<RiwayaId>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final r in riwayat)
+          _RiwayaButton(
+            riwaya: r,
+            selected: selected.contains(r.id),
+            label: r.fullName,
+            onTap: () {
+              final next = {...selected};
+              if (!next.remove(r.id)) {
+                next.add(r.id);
+              } else if (next.isEmpty) {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(content: Text('اختر رواية واحدة على الأقل')),
+                  );
+                return;
+              }
+              onChanged(next);
+            },
+          ),
+      ],
     );
   }
 }
@@ -178,7 +224,7 @@ class MushafDataTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'الروايات الست',
+                  'بيانات المصحف',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,

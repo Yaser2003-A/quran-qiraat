@@ -81,7 +81,8 @@ class _HomeShellState extends State<HomeShell> {
   bool _barsVisible = false;
 
   /// الرواية المعروضة ومتحكم صفحاتها. يُنشأ متحكم جديد عند تغيير الرواية
-  /// ليفتح على آخر صفحة قرأها المستخدم فيها.
+  /// يفتح على الصفحة نفسها، أو على آخر صفحة قرأها فيها إن كانت ذاكرة كل
+  /// رواية منفصلة.
   RiwayaId? _riwaya;
   PageController? _pages;
 
@@ -126,9 +127,14 @@ class _HomeShellState extends State<HomeShell> {
 
   PageController _controllerFor(RiwayaId id) {
     if (_riwaya != id || _pages == null) {
-      _pages?.dispose();
       _riwaya = id;
-      final last = _store.progressFor(id).lastPage ?? 1;
+      // الذاكرة المشتركة: تغيير الرواية يُبقي القارئ في صفحته.
+      final old = _pages;
+      final here = !_store.separateProgress && (old?.hasClients ?? false)
+          ? (old!.page ?? old.initialPage.toDouble()).round() + 1
+          : null;
+      final last = here ?? _store.progressFor(id).lastPage ?? 1;
+      old?.dispose();
       _pages = PageController(initialPage: last - 1);
     }
     return _pages!;

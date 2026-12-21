@@ -17,9 +17,15 @@ class PageRenderSpec {
     required this.khilaf,
     required this.usul,
     required this.showUsul,
+    required this.riwayat,
   });
 
-  factory PageRenderSpec.of(BuildContext context, Size size, bool showUsul) {
+  factory PageRenderSpec.of(
+    BuildContext context,
+    Size size,
+    bool showUsul,
+    int riwayat,
+  ) {
     final c = Theme.of(context).extension<MushafColors>()!;
     return PageRenderSpec(
       size: size,
@@ -27,6 +33,7 @@ class PageRenderSpec {
       khilaf: c.khilaf,
       usul: c.usul,
       showUsul: showUsul,
+      riwayat: riwayat,
     );
   }
 
@@ -36,6 +43,9 @@ class PageRenderSpec {
   final Color usul;
   final bool showUsul;
 
+  /// الروايات المختارة (بت لكل رواية): يتغير بها تلوين صفحات حفص.
+  final int riwayat;
+
   @override
   bool operator ==(Object other) =>
       other is PageRenderSpec &&
@@ -43,10 +53,11 @@ class PageRenderSpec {
       other.ink == ink &&
       other.khilaf == khilaf &&
       other.usul == usul &&
-      other.showUsul == showUsul;
+      other.showUsul == showUsul &&
+      other.riwayat == riwayat;
 
   @override
-  int get hashCode => Object.hash(size, ink, khilaf, usul, showUsul);
+  int get hashCode => Object.hash(size, ink, khilaf, usul, showUsul, riwayat);
 }
 
 /// هندسة أسطر الصفحة: ارتفاع السطر، وحجم الخط، وموضع أول سطر.
@@ -194,7 +205,9 @@ class PageRenderer {
         final w = words[i];
         // رقم الآية يشارك آخر كلمة في موضعها، فلا يُلوَّن إلا الكلمة نفسها.
         final isWord = i == 0 || words[i - 1].location != w.location;
-        final reading = isWord ? book.readingAt(w.location) : null;
+        final reading = isWord
+            ? book.readingAt(w.location, spec.riwayat)
+            : null;
         final shown = reading != null && (reading.isFarsh || spec.showUsul);
         final color = !shown
             ? spec.ink

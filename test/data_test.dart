@@ -126,10 +126,14 @@ void main() {
         info: riwayaInfo(id),
         khilaf: {'2:51:2': k},
       );
-      expect(book(RiwayaId.doori).readingAt('2:51:2')?.isFarsh, isTrue);
-      expect(book(RiwayaId.warsh).readingAt('2:51:2'), isNull);
-      expect(book(RiwayaId.hafs).readingAt('2:51:2'), isNotNull);
-      expect(book(RiwayaId.hafs).readingAt('1:1:1'), isNull);
+      final all = RiwayaStore.maskOf(RiwayaId.values);
+      expect(book(RiwayaId.doori).readingAt('2:51:2', all)?.isFarsh, isTrue);
+      expect(book(RiwayaId.warsh).readingAt('2:51:2', all), isNull);
+      expect(book(RiwayaId.hafs).readingAt('2:51:2', all), isNotNull);
+      expect(book(RiwayaId.hafs).readingAt('1:1:1', all), isNull);
+      // إن لم يختر المستخدم الدوري لا يُلوَّن خلافه في حفص.
+      final noDoori = RiwayaStore.maskOf([RiwayaId.hafs, RiwayaId.warsh]);
+      expect(book(RiwayaId.hafs).readingAt('2:51:2', noDoori), isNull);
     },
   );
 }

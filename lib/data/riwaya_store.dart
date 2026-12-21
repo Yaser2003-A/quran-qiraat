@@ -34,12 +34,14 @@ class RiwayaStore extends ChangeNotifier {
   final PageFonts hafsFonts;
 
   static const _currentKey = 'riwaya';
+  static const _chosenKey = 'chosen_riwayat';
+  static const _separateKey = 'separate_progress';
 
   bool _ready = false;
   int _missing = PageFonts.pageCount;
   DownloadState? _download;
   final Map<RiwayaId, Future<MushafBook>> _books = {};
-  final Map<RiwayaId, ReadingProgress> _progress = {};
+  final Map<String, ReadingProgress> _progress = {};
 
   /// بيانات المصحف كاملة على الجهاز.
   bool get ready => _ready;
@@ -54,13 +56,15 @@ class RiwayaStore extends ChangeNotifier {
   /// التحميل الجاري أو الذي انقطع، وإلا null.
   DownloadState? get download => _download;
 
-  /// الرواية المعروضة: المختارة، وإلا حفص.
+  /// الرواية المعروضة: آخر ما اختاره المستخدم من رواياته، وإلا أولها.
   RiwayaId? get current {
     if (!_ready) return null;
-    return RiwayaId.values
-            .where((r) => r.name == prefs.getString(_currentKey))
-            .firstOrNull ??
-        RiwayaId.hafs;
+    final chosenNow = chosen;
+    final saved = RiwayaId.values
+        .where((r) => r.name == prefs.getString(_currentKey))
+        .firstOrNull;
+    if (saved != null && chosenNow.contains(saved)) return saved;
+    return chosenList.first.id;
   }
 
   Future<void> select(RiwayaId id) async {
@@ -68,15 +72,64 @@ class RiwayaStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// موضع القراءة لكل رواية على حدة. حفص تبقى على المفاتيح القديمة حتى لا
-  /// يضيع موضع من قرأ قبل إضافة الروايات.
-  ReadingProgress progressFor(RiwayaId id) => _progress.putIfAbsent(
-    id,
-    () => ReadingProgress(
-      prefs,
-      prefix: id == RiwayaId.hafs ? '' : '${id.name}_',
-    ),
-  );
+  /// اختار المستخدم رواياته بعد التحميل (أو في الإعدادات).
+  bool get hasChosen => prefs.getStringList(_chosenKey) != null;
+
+  /// الروايات التي يقرأ بها المستخدم: تظهر في قائمة التبديل وبطاقة الخلاف،
+  /// ولا يُلوَّن في صفحات حفص إلا ما تخالف فيه إحداها. الكل إن لم يختر.
+  Set<RiwayaId> get chosen {
+    final names = prefs.getStringList(_chosenKey);
+    final set = {
+      for (final r in RiwayaId.values)
+        if (names == null || names.contains(r.name)) r,
+    };
+    return set.isEmpty ? {for (final r in RiwayaId.values) r} : set;
+  }
+
+  /// الروايات المختارة بترتيبها في التطبيق.
+  List<RiwayaInfo> get chosenList {
+    final set = chosen;
+    return [
+      for (final r in riwayat)
+        if (set.contains(r.id)) r,
+    ];
+  }
+
+  /// الروايات المختارة في عدد واحد (بت لكل رواية)، لتمييز صور الصفحات.
+  int get chosenMask => maskOf(chosen);
+
+  static int maskOf(Iterable<RiwayaId> ids) =>
+      ids.fold(0, (m, r) => m | (1 << r.index));
+
+  /// يحفظ اختيار المستخدم، ولا بد من رواية واحدة على الأقل.
+  Future<void> setChosen(Set<RiwayaId> ids) async {
+    if (ids.isEmpty) return;
+    await prefs.setStringList(_chosenKey, [
+      for (final r in riwayat)
+        if (ids.contains(r.id)) r.id.name,
+    ]);
+    notifyListeners();
+  }
+
+  /// ذاكرة منفصلة لكل رواية. مطفأ افتراضيًا: موضع القراءة واحد تشترك فيه
+  /// الروايات كلها، وتغيير الرواية يُبقي القارئ في صفحته.
+  bool get separateProgress => prefs.getBool(_separateKey) ?? false;
+
+  Future<void> setSeparateProgress(bool value) async {
+    await prefs.setBool(_separateKey, value);
+    notifyListeners();
+  }
+
+  /// موضع القراءة: مشترك بين الروايات، أو لكل رواية على حدة إن فعّل
+  /// المستخدم الذاكرة المنفصلة. الموضع المشترك وموضع حفص على المفاتيح
+  /// القديمة حتى لا يضيع موضع من قرأ قبل إضافة الروايات.
+  ReadingProgress progressFor(RiwayaId id) {
+    final prefix = separateProgress && id != RiwayaId.hafs ? '${id.name}_' : '';
+    return _progress.putIfAbsent(
+      prefix,
+      () => ReadingProgress(prefs, prefix: prefix),
+    );
+  }
 
   /// يتحقق من الملفات الموجودة على الجهاز.
   Future<void> refresh() async {

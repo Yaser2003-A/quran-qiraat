@@ -64,13 +64,17 @@ class MushafBook {
   Set<int> surahsOn(int page) => repo.page(page).surahs;
 
   /// قراءة الرواية المعروضة في الموضع إن خالفت حفصًا. في حفص نفسها يُعدّ
-  /// الموضع خلافًا إن خالفتها أي رواية.
-  KhilafReading? readingAt(String location) {
+  /// الموضع خلافًا إن خالفتها إحدى الروايات المختارة [chosen] (بت لكل رواية).
+  KhilafReading? readingAt(String location, int chosen) {
     final k = khilaf[location];
     if (k == null) return null;
     if (info.id != RiwayaId.hafs) return k.readings[info.id];
-    if (k.readings.isEmpty) return null;
-    final farsh = k.readings.values.where((r) => r.isFarsh);
-    return farsh.isNotEmpty ? farsh.first : k.readings.values.first;
+    final others = [
+      for (final e in k.readings.entries)
+        if (chosen & (1 << e.key.index) != 0) e.value,
+    ];
+    if (others.isEmpty) return null;
+    final farsh = others.where((r) => r.isFarsh);
+    return farsh.isNotEmpty ? farsh.first : others.first;
   }
 }

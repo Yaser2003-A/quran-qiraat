@@ -175,10 +175,11 @@ class _PageLines extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
     final showUsul = SettingsScope.of(context).showUsul;
+    final chosen = RiwayaScope.of(context).chosenMask;
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
-        final spec = PageRenderSpec.of(context, size, showUsul);
+        final spec = PageRenderSpec.of(context, size, showUsul, chosen);
         PageRenderer.lastSpec = spec;
         final rendered = PageRenderer.render(book, page.number, spec);
         final g = PageGeometry(page, size);
@@ -234,7 +235,8 @@ class _PageLines extends StatelessWidget {
   }
 }
 
-/// بطاقة موضع الخلاف: وجه الرواية المعروضة، ثم الكلمة في كل رواية.
+/// بطاقة موضع الخلاف: وجه الرواية المعروضة، ثم الكلمة في كل رواية من
+/// الروايات التي اختارها المستخدم.
 Future<void> showKhilafSheet(
   BuildContext context,
   MushafBook book,
@@ -244,6 +246,7 @@ Future<void> showKhilafSheet(
   final parts = location.split(':').map(int.parse).toList();
   final surah = book.surah(parts[0]);
   final current = khilaf.readings[book.info.id];
+  final shown = RiwayaScope.of(context).chosenList;
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -298,14 +301,16 @@ Future<void> showKhilafSheet(
                         color: color,
                       ),
                     ),
-                    Text(
-                      !differs
-                          ? 'كحفص'
-                          : reading.reason.isEmpty
-                          ? (reading.isFarsh ? 'فرش' : 'أصول')
-                          : reading.reason,
-                      style: TextStyle(fontSize: 12.5, color: c.muted),
-                    ),
+                    // حفص هي النص نفسه، فلا يُكتب تحتها شيء.
+                    if (r.id != RiwayaId.hafs)
+                      Text(
+                        !differs
+                            ? 'كحفص'
+                            : reading.reason.isEmpty
+                            ? (reading.isFarsh ? 'فرش' : 'أصول')
+                            : reading.reason,
+                        style: TextStyle(fontSize: 12.5, color: c.muted),
+                      ),
                   ],
                 ),
               ),
@@ -367,7 +372,7 @@ Future<void> showKhilafSheet(
                   ),
                 ],
                 const SizedBox(height: 10),
-                for (final r in riwayat) ...[row(r), const SizedBox(height: 8)],
+                for (final r in shown) ...[row(r), const SizedBox(height: 8)],
               ],
             ),
           ),

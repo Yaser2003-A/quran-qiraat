@@ -62,6 +62,8 @@ void main() {
     repo = await MushafRepository.load();
   });
 
+  setUp(() => prefs.clear());
+
   testWidgets('يطلب الموافقة على تحميل البيانات كاملة قبل القراءة', (
     tester,
   ) async {
@@ -71,16 +73,49 @@ void main() {
     expect(find.text('تحميل بيانات المصحف'), findsOneWidget);
     expect(find.text('HOME'), findsNothing);
 
-    // لا يبدأ التحميل إلا بعد الموافقة، ثم يدخل المصحف تلقائيًا.
+    // لا يبدأ التحميل إلا بعد الموافقة، ثم يختار رواياته فيدخل المصحف.
     await tester.tap(find.text('موافق، ابدأ التحميل'));
     await tester.pumpAndSettle();
+    expect(find.text('اختر رواياتك'), findsOneWidget);
+    await tester.tap(find.text('ورش عن نافع'));
+    await tester.pump();
+    await tester.tap(find.text('متابعة (٥)'));
+    await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
+    expect(prefs.getStringList('chosen_riwayat'), isNot(contains('warsh')));
+  });
+
+  testWidgets('يطلب اختيار الروايات إن لم يخترها من قبل', (tester) async {
+    await tester.pumpWidget(_app(true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('اختر رواياتك'), findsOneWidget);
   });
 
   testWidgets('يدخل مباشرة إن كانت البيانات على الجهاز', (tester) async {
+    await prefs.setStringList('chosen_riwayat', ['hafs', 'shouba']);
     await tester.pumpWidget(_app(true));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
+  });
+
+  test('الذاكرة مشتركة افتراضيًا، ومنفصلة لكل رواية إن فُعّلت', () async {
+    final store = _FakeStore(prefs, repo, true);
+    expect(store.separateProgress, isFalse);
+    await store.progressFor(RiwayaId.warsh).recordPage(50, const {2});
+    expect(store.progressFor(RiwayaId.hafs).lastPage, 50);
+    await store.setSeparateProgress(true);
+    expect(store.progressFor(RiwayaId.warsh).lastPage, isNull);
+    await store.progressFor(RiwayaId.warsh).recordPage(70, const {3});
+    expect(store.progressFor(RiwayaId.hafs).lastPage, 50);
+    expect(store.progressFor(RiwayaId.warsh).lastPage, 70);
+  });
+
+  test('لا يمكن إزالة كل الروايات', () async {
+    final store = _FakeStore(prefs, repo, true);
+    await store.setChosen({RiwayaId.qaloon});
+    await store.setChosen({});
+    expect(store.chosen, {RiwayaId.qaloon});
   });
 }

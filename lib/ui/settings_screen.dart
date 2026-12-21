@@ -12,6 +12,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
+    final store = RiwayaScope.of(context);
     return SafeArea(
       child: ListenableBuilder(
         listenable: settings,
@@ -126,12 +127,24 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'الروايات كلها تُعرض على صفحات المصحف نفسها، فهي محمّلة معًا '
-              'ويعمل المصحف دون إنترنت. للتبديل بين الروايات المس اسم الرواية '
-              'أعلى الصفحة.',
+              'الروايات التي تقرأ بها: تظهر وحدها في قائمة التبديل وبطاقة '
+              'الخلاف، ولا تُلوَّن في رواية حفص إلا الكلمات التي تخالفها فيها. '
+              'للتبديل بين الروايات المس اسم الرواية أعلى الصفحة.',
               style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
             ),
             const SizedBox(height: 10),
+            RiwayatPicker(selected: store.chosen, onChanged: store.setChosen),
+            const SizedBox(height: 12),
+            SwitchTile(
+              title: 'ذاكرة منفصلة لكل رواية',
+              subtitle: store.separateProgress
+                  ? 'لكل رواية آخر صفحة قرأتها فيها وتقدّمها في السور.'
+                  : 'موضع القراءة مشترك بين الروايات، وتغيير الرواية يُبقيك '
+                        'في صفحتك.',
+              value: store.separateProgress,
+              onChanged: store.setSeparateProgress,
+            ),
+            const SizedBox(height: 12),
             const MushafDataTile(),
           ],
         ),
@@ -180,6 +193,76 @@ class AppToggleButton extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// خيار يُفعَّل ويُطفأ بمفتاح، في إطار بقياسات التطبيق.
+class SwitchTile extends StatelessWidget {
+  const SwitchTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: c.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                value: value,
+                onChanged: onChanged,
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppColors.primary,
+              ),
+            ],
           ),
         ),
       ),
