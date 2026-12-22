@@ -2,11 +2,15 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/bookmarks.dart';
 import '../data/mushaf_book.dart';
 import '../data/mushaf_data.dart';
 import '../data/reading_progress.dart';
 import '../theme.dart';
+import 'bookmark_sheet.dart';
 import 'mushaf_page_view.dart' show arabicDigits;
+import 'riwaya_sheet.dart';
+import 'settings_screen.dart' show AppToggleButton;
 
 /// فهرس السور مع بطاقة «متابعة القراءة» وموضع القراءة في كل سورة برقم الصفحة.
 class IndexScreen extends StatefulWidget {
@@ -27,6 +31,7 @@ class IndexScreen extends StatefulWidget {
 
 class _IndexScreenState extends State<IndexScreen> {
   String _query = '';
+  bool _showBookmarks = false;
 
   bool _matches(Surah s) {
     final q = _query.trim();
@@ -39,9 +44,10 @@ class _IndexScreenState extends State<IndexScreen> {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
+    final bookmarks = RiwayaScope.of(context).bookmarksFor(widget.book.info.id);
     return SafeArea(
       child: ListenableBuilder(
-        listenable: widget.progress,
+        listenable: Listenable.merge([widget.progress, bookmarks]),
         builder: (context, _) {
           final surahs = widget.book.surahs.where(_matches).toList();
           return CustomScrollView(
@@ -64,46 +70,177 @@ class _IndexScreenState extends State<IndexScreen> {
                   ),
                 ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                 sliver: SliverToBoxAdapter(
-                  child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      hintText: 'ابحث باسم السورة أو رقمها',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: c.surface,
-                      contentPadding: EdgeInsets.zero,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: c.border),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: AppToggleButton(
+                          label: 'السور',
+                          selected: !_showBookmarks,
+                          onTap: () => setState(() => _showBookmarks = false),
+                        ),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: c.border),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppToggleButton(
+                          label: bookmarks.count == 0
+                              ? 'العلامات'
+                              : 'العلامات (${arabicDigits(bookmarks.count)})',
+                          selected: _showBookmarks,
+                          onTap: () => setState(() => _showBookmarks = true),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_showBookmarks)
+                _BookmarkList(
+                  book: widget.book,
+                  bookmarks: bookmarks,
+                  onOpenPage: widget.onOpenPage,
+                )
+              else ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  sliver: SliverToBoxAdapter(
+                    child: TextField(
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: InputDecoration(
+                        hintText: 'ابحث باسم السورة أو رقمها',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: c.surface,
+                        contentPadding: EdgeInsets.zero,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: c.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: c.border),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                sliver: SliverList.separated(
-                  itemCount: surahs.length,
-                  separatorBuilder: (_, _) =>
-                      Divider(height: 1, color: c.border.withValues(alpha: .5)),
-                  itemBuilder: (context, i) {
-                    final s = surahs[i];
-                    final last = widget.progress.lastPageInSurah(s.number);
-                    return _SurahTile(
-                      surah: s,
-                      lastPage: last,
-                      onTap: () => widget.onOpenPage(last ?? s.startPage),
-                    );
-                  },
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  sliver: SliverList.separated(
+                    itemCount: surahs.length,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      color: c.border.withValues(alpha: .5),
+                    ),
+                    itemBuilder: (context, i) {
+                      final s = surahs[i];
+                      final last = widget.progress.lastPageInSurah(s.number);
+                      return _SurahTile(
+                        surah: s,
+                        lastPage: last,
+                        onTap: () => widget.onOpenPage(last ?? s.startPage),
+                      );
+                    },
+                  ),
                 ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// العلامات المرجعية: لمس العلامة يفتح صفحتها، وزر القلم يعدّل اسمها أو يحذفها.
+class _BookmarkList extends StatelessWidget {
+  const _BookmarkList({
+    required this.book,
+    required this.bookmarks,
+    required this.onOpenPage,
+  });
+
+  final MushafBook book;
+  final Bookmarks bookmarks;
+  final ValueChanged<int> onOpenPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    final marks = bookmarks.all;
+    if (marks.isEmpty) {
+      return SliverPadding(
+        padding: const EdgeInsets.fromLTRB(32, 40, 32, 16),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            children: [
+              Icon(Icons.bookmark_border, size: 36, color: c.muted),
+              const SizedBox(height: 12),
+              Text(
+                'لا توجد علامات بعد.\n'
+                'المس أيقونة العلامة أسفل أي صفحة في المصحف لتضيفها هنا.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, height: 1.7, color: c.muted),
               ),
             ],
+          ),
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+      sliver: SliverList.separated(
+        itemCount: marks.length,
+        separatorBuilder: (_, _) =>
+            Divider(height: 1, color: c.border.withValues(alpha: .5)),
+        itemBuilder: (context, i) {
+          final mark = marks[i];
+          final place = pagePlace(book, mark.page);
+          return InkWell(
+            onTap: () => onOpenPage(mark.page),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.bookmark,
+                    size: 26,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // العلامة بلا اسم تُعرف بموضعها وحده.
+                        Text(
+                          mark.name.isEmpty ? place : mark.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (mark.name.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            place,
+                            style: TextStyle(fontSize: 12, color: c.muted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'تعديل العلامة',
+                    icon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
+                    onPressed: () =>
+                        showBookmarkSheet(context, book, bookmarks, mark.page),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
