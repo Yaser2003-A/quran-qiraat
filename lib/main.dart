@@ -11,6 +11,7 @@ import 'data/settings.dart';
 import 'theme.dart';
 import 'ui/index_screen.dart';
 import 'ui/mushaf_screen.dart';
+import 'ui/return_button.dart';
 import 'ui/riwaya_sheet.dart';
 import 'ui/settings_screen.dart';
 import 'ui/startup.dart';
@@ -90,6 +91,9 @@ class _HomeShellState extends State<HomeShell> {
   /// الكلمة التي فُتحت صفحتها من البحث، تبقى مظللة حتى يغادر القارئ الصفحة.
   final _wordFocus = ValueNotifier<WordFocus?>(null);
 
+  /// الصفحة التي كان يقرؤها قبل أن يفتح نتيجة بحث، ليعود إليها بزر.
+  int? _returnPage;
+
   @override
   void initState() {
     super.initState();
@@ -118,16 +122,28 @@ class _HomeShellState extends State<HomeShell> {
 
   void _toggleBars() => setState(() => _barsVisible = !_barsVisible);
 
+  int get _currentPage {
+    final pages = _pages!;
+    final index = pages.hasClients ? pages.page : null;
+    return (index ?? pages.initialPage.toDouble()).round() + 1;
+  }
+
   void _onPageChanged() {
-    final page = (_pages?.page ?? 0).round() + 1;
+    final page = _currentPage;
     if (_wordFocus.value?.page != page) _wordFocus.value = null;
+    if (_returnPage == page) _clearReturn(); // عاد إليها بالتقليب
     _hideBars();
   }
 
   void _openWord(int page, Set<String> locations) {
+    // من فتح نتيجة ثم أخرى يعود إلى صفحة قراءته، لا إلى النتيجة الأولى.
+    final from = _returnPage ?? _currentPage;
     _openPage(page);
     _wordFocus.value = WordFocus(page, locations);
+    setState(() => _returnPage = from == page ? null : from);
   }
+
+  void _clearReturn() => setState(() => _returnPage = null);
 
   void _hideBars() {
     if (_barsVisible) setState(() => _barsVisible = false);
@@ -135,6 +151,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _openPage(int page) {
     _wordFocus.value = null;
+    _returnPage = null;
     _setTab(0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_pages?.hasClients ?? false) _pages!.jumpToPage(page - 1);
@@ -147,7 +164,7 @@ class _HomeShellState extends State<HomeShell> {
       // الذاكرة المشتركة: تغيير الرواية يُبقي القارئ في صفحته.
       final old = _pages;
       final here = !_store.separateProgress && (old?.hasClients ?? false)
-          ? (old!.page ?? old.initialPage.toDouble()).round() + 1
+          ? _currentPage
           : null;
       final last = here ?? _store.progressFor(id).lastPage ?? 1;
       old?.dispose();
@@ -210,6 +227,9 @@ class _HomeShellState extends State<HomeShell> {
       );
     }
 
+    final returnPage = _returnPage;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
     return Scaffold(
       body: Stack(
         children: [
@@ -223,6 +243,23 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
           ),
+          // في ذيل الصفحة بجانب رقمها فلا يغطي الآيات، ويرتفع فوق الشريط
+          // السفلي حين يظهر.
+          if (_tab == 0 && returnPage != null)
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              left: 0,
+              right: 0,
+              bottom: bottomInset + (_barsVisible ? 82 : 2),
+              child: Center(
+                child: ReturnButton(
+                  page: returnPage,
+                  onReturn: () => _openPage(returnPage),
+                  onDismiss: _clearReturn,
+                ),
+              ),
+            ),
           // فوق المصحف يطفو شريط صغير مستدير ويختفي، ولا يقتطع من مساحة الصفحة.
           if (_tab == 0)
             Positioned(
