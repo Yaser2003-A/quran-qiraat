@@ -9,6 +9,7 @@ import '../data/settings.dart';
 import '../theme.dart';
 import 'page_renderer.dart';
 import 'riwaya_sheet.dart';
+import 'word_focus.dart';
 
 // البسملة بخط الصفحة الأولى من مصحف المدينة (QCF V2)، مقتطعًا في Bismillah.ttf.
 const _basmala = '\uFC41 \uFC42 \uFC43 \uFC44';
@@ -176,6 +177,7 @@ class _PageLines extends StatelessWidget {
     final c = Theme.of(context).extension<MushafColors>()!;
     final showUsul = SettingsScope.of(context).showUsul;
     final chosen = RiwayaScope.of(context).chosenMask;
+    final focused = WordFocusScope.of(context, page.number);
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
@@ -223,6 +225,15 @@ class _PageLines extends StatelessWidget {
           },
           child: Stack(
             children: [
+              if (focused.isNotEmpty)
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: WordFocusPainter([
+                      for (final w in rendered.words)
+                        if (focused.contains(w.location)) w.rect,
+                    ], c.gold),
+                  ),
+                ),
               Positioned.fill(
                 child: CustomPaint(painter: RenderedPagePainter(rendered)),
               ),

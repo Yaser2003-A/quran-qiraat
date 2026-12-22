@@ -78,7 +78,7 @@ class PageGeometry {
   double lineTop(int i) => top + i * slot;
 }
 
-/// كلمة خلاف مرسومة: موضعها على الصفحة لالتقاط اللمس.
+/// كلمة مرسومة وموضعها على الصفحة.
 class WordHit {
   const WordHit(this.rect, this.location);
   final Rect rect;
@@ -88,9 +88,14 @@ class WordHit {
 /// صفحة مرسومة مسبقًا: كل كلماتها مسجّلة في [picture] تُعاد كما هي عند
 /// التقليب دون أي قياس أو بناء جديد.
 class RenderedPage {
-  RenderedPage(this.picture, this.hits);
+  RenderedPage(this.picture, this.hits, this.words);
   final ui.Picture picture;
+
+  /// كلمات الخلاف وحدها، لالتقاط اللمس.
   final List<WordHit> hits;
+
+  /// كل كلمات الصفحة ومواضعها، دون أرقام الآيات.
+  final List<WordHit> words;
 
   String? hitTest(Offset p) {
     for (final h in hits) {
@@ -163,6 +168,7 @@ class PageRenderer {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final hits = <WordHit>[];
+    final drawn = <WordHit>[];
 
     ui.Paragraph word(String glyph, Color color) {
       final b =
@@ -236,15 +242,17 @@ class PageRenderer {
         x -= pad + p.width;
         final y = top + (g.slot - p.height) / 2;
         canvas.drawParagraph(p, Offset(x, y));
+        final rect = Rect.fromLTWH(x, top, p.width, g.slot);
         final loc = locations[i];
-        if (loc != null) {
-          hits.add(WordHit(Rect.fromLTWH(x, top, p.width, g.slot), loc));
+        if (loc != null) hits.add(WordHit(rect, loc));
+        if (i == 0 || words[i - 1].location != words[i].location) {
+          drawn.add(WordHit(rect, words[i].location));
         }
         x -= pad + gap;
         p.dispose();
       }
     }
-    return RenderedPage(recorder.endRecording(), hits);
+    return RenderedPage(recorder.endRecording(), hits, drawn);
   }
 }
 

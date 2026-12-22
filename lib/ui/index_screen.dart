@@ -4,34 +4,89 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/mushaf_book.dart';
 import '../data/mushaf_data.dart';
+import '../data/quran_search.dart';
 import '../data/reading_progress.dart';
 import '../theme.dart';
 import 'mushaf_page_view.dart' show arabicDigits;
 
-/// فهرس السور مع بطاقة «متابعة القراءة» وموضع القراءة في كل سورة برقم الصفحة.
+/// فهرس السور مع بطاقة «متابعة القراءة» وموضع القراءة في كل سورة برقم الصفحة،
+/// والبحث عن سورة أو عن كلمة في القرآن كله.
 class IndexScreen extends StatefulWidget {
   const IndexScreen({
     super.key,
     required this.book,
     required this.progress,
     required this.onOpenPage,
+    required this.onOpenWord,
   });
 
   final MushafBook book;
   final ReadingProgress progress;
   final ValueChanged<int> onOpenPage;
 
+  /// يفتح صفحة نتيجة بحث ويظلل كلماتها (مواضعها سورة:آية:كلمة).
+  final void Function(int page, Set<String> locations) onOpenWord;
+
   @override
   State<IndexScreen> createState() => _IndexScreenState();
 }
 
 class _IndexScreenState extends State<IndexScreen> {
+  final _field = TextEditingController();
   String _query = '';
+  bool _wholeWord = false;
+
+  QuranSearch? _search;
+  bool _searchFailed = false;
+  List<SearchHit> _hits = const [];
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  bool get _searching => QuranSearch.isSearchable(_query);
+
+  void _setQuery(String q) {
+    setState(() => _query = q);
+    _runSearch();
+  }
+
+  Future<void> _runSearch() async {
+    if (_searching && _search == null) {
+      setState(() => _searchFailed = false);
+      try {
+        _search = await QuranSearch.load();
+      } catch (_) {
+        if (mounted) setState(() => _searchFailed = true);
+        return;
+      }
+      if (!mounted) return;
+    }
+    // ما كتبه القارئ أثناء تحميل النص يُبحث عنه هنا بآخر صورة له.
+    setState(() {
+      _hits = _searching
+          ? _search!.search(_query, wholeWord: _wholeWord)
+          : const [];
+    });
+  }
+
+  void _clear() {
+    _field.clear();
+    _setQuery('');
+  }
+
+  void _openHit(SearchHit hit) {
+    FocusScope.of(context).unfocus();
+    widget.onOpenWord(widget.book.repo.pageOf(hit.location), hit.locations);
+  }
 
   bool _matches(Surah s) {
     final q = _query.trim();
     if (q.isEmpty) return true;
-    return s.name.contains(q) ||
+    final name = normalizeArabic(q);
+    return (name.isNotEmpty && normalizeArabic(s.name).contains(name)) ||
         s.number.toString() == q ||
         arabicDigits(s.number) == q;
   }
@@ -45,6 +100,7 @@ class _IndexScreenState extends State<IndexScreen> {
         builder: (context, _) {
           final surahs = widget.book.surahs.where(_matches).toList();
           return CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               const SliverPadding(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -55,22 +111,34 @@ class _IndexScreenState extends State<IndexScreen> {
                   ),
                 ),
               ),
-              if (widget.progress.lastPage != null)
-                SliverToBoxAdapter(
-                  child: _ContinueCard(
-                    book: widget.book,
-                    progress: widget.progress,
-                    onTap: () => widget.onOpenPage(widget.progress.lastPage!),
-                  ),
-                ),
+              // أثناء البحث تفسح البطاقة مكانها للنتائج.
+              SliverToBoxAdapter(
+                child: widget.progress.lastPage == null || _query.isNotEmpty
+                    ? null
+                    : _ContinueCard(
+                        book: widget.book,
+                        progress: widget.progress,
+                        onTap: () =>
+                            widget.onOpenPage(widget.progress.lastPage!),
+                      ),
+              ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                 sliver: SliverToBoxAdapter(
                   child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
+                    controller: _field,
+                    onChanged: _setQuery,
+                    textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: 'ابحث باسم السورة أو رقمها',
+                      hintText: 'ابحث عن سورة أو كلمة في القرآن',
                       prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'مسح البحث',
+                              icon: const Icon(Icons.close),
+                              onPressed: _clear,
+                            ),
                       filled: true,
                       fillColor: c.surface,
                       contentPadding: EdgeInsets.zero,
@@ -86,8 +154,10 @@ class _IndexScreenState extends State<IndexScreen> {
                   ),
                 ),
               ),
+              if (_searching && surahs.isNotEmpty)
+                const SliverToBoxAdapter(child: _SectionTitle('السور')),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                padding: EdgeInsets.fromLTRB(12, 0, 12, _searching ? 4 : 16),
                 sliver: SliverList.separated(
                   itemCount: surahs.length,
                   separatorBuilder: (_, _) =>
@@ -103,9 +173,256 @@ class _IndexScreenState extends State<IndexScreen> {
                   },
                 ),
               ),
+              if (_searching) ..._ayahResults(c),
             ],
           );
         },
+      ),
+    );
+  }
+
+  List<Widget> _ayahResults(MushafColors c) {
+    if (_searchFailed) {
+      return [
+        SliverToBoxAdapter(
+          child: Center(
+            child: TextButton(
+              onPressed: _runSearch,
+              child: const Text('تعذّر البحث في الآيات. أعد المحاولة'),
+            ),
+          ),
+        ),
+      ];
+    }
+    if (_search == null) {
+      return [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(color: c.gold)),
+          ),
+        ),
+      ];
+    }
+    final times = _hits.fold(0, (n, h) => n + h.occurrences);
+    return [
+      SliverToBoxAdapter(
+        child: _SectionTitle(
+          'الآيات',
+          trailing: _hits.isEmpty
+              ? null
+              : 'المواضع: ${arabicDigits(times)} · '
+                    'الآيات: ${arabicDigits(_hits.length)}',
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        sliver: SliverToBoxAdapter(
+          child: Row(
+            children: [
+              for (final (label, whole) in const [
+                ('جزء من الكلمة', false),
+                ('الكلمة كاملة', true),
+              ]) ...[
+                Expanded(
+                  child: _ModeButton(
+                    label: label,
+                    selected: _wholeWord == whole,
+                    onTap: () {
+                      _wholeWord = whole;
+                      _runSearch();
+                    },
+                  ),
+                ),
+                if (!whole) const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+      ),
+      if (_hits.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'لا توجد آية فيها «${_query.trim()}»',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, color: c.muted),
+            ),
+          ),
+        )
+      else
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          sliver: SliverList.separated(
+            itemCount: _hits.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, i) => _AyahTile(
+              hit: _hits[i],
+              surah: widget.book.surah(_hits[i].ayah.surah).name,
+              page: widget.book.repo.pageOf(_hits[i].location),
+              onTap: () => _openHit(_hits[i]),
+            ),
+          ),
+        ),
+    ];
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.trailing});
+
+  final String text;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (trailing != null)
+            Text(trailing!, style: TextStyle(fontSize: 12, color: c.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// زر اختيار بقاعدة التطبيق: المختار بلون التطبيق ونص أبيض، وغيره بإطار.
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.primary : c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: selected ? AppColors.primary : c.border),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : c.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// نتيجة بحث: اسم السورة ورقم الآية، ثم الآية كاملة والكلمة ملوّنة فيها.
+class _AyahTile extends StatelessWidget {
+  const _AyahTile({
+    required this.hit,
+    required this.surah,
+    required this.page,
+    required this.onTap,
+  });
+
+  final SearchHit hit;
+  final String surah;
+  final int page;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).extension<MushafColors>()!;
+    final accent = Theme.of(context).colorScheme.primary;
+    final words = hit.ayah.words;
+    final radius = BorderRadius.circular(12);
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: c.border),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'سورة $surah · الآية ${arabicDigits(hit.ayah.number)}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'ص ${arabicDigits(page)}',
+                    style: TextStyle(fontSize: 12, color: c.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    for (var i = 0; i < words.length; i++) ...[
+                      TextSpan(
+                        text: words[i],
+                        style: hit.matched.contains(i)
+                            ? TextStyle(
+                                color: accent,
+                                backgroundColor: c.gold.withValues(alpha: 0.22),
+                              )
+                            : null,
+                      ),
+                      const TextSpan(text: ' '),
+                    ],
+                  ],
+                ),
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: 'KFGQPCHafs',
+                  fontSize: 22,
+                  height: 1.8,
+                  color: c.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

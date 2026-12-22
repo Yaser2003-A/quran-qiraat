@@ -14,6 +14,7 @@ import 'ui/mushaf_screen.dart';
 import 'ui/riwaya_sheet.dart';
 import 'ui/settings_screen.dart';
 import 'ui/startup.dart';
+import 'ui/word_focus.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,6 +87,9 @@ class _HomeShellState extends State<HomeShell> {
   RiwayaId? _riwaya;
   PageController? _pages;
 
+  /// الكلمة التي فُتحت صفحتها من البحث، تبقى مظللة حتى يغادر القارئ الصفحة.
+  final _wordFocus = ValueNotifier<WordFocus?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -114,11 +118,23 @@ class _HomeShellState extends State<HomeShell> {
 
   void _toggleBars() => setState(() => _barsVisible = !_barsVisible);
 
+  void _onPageChanged() {
+    final page = (_pages?.page ?? 0).round() + 1;
+    if (_wordFocus.value?.page != page) _wordFocus.value = null;
+    _hideBars();
+  }
+
+  void _openWord(int page, Set<String> locations) {
+    _openPage(page);
+    _wordFocus.value = WordFocus(page, locations);
+  }
+
   void _hideBars() {
     if (_barsVisible) setState(() => _barsVisible = false);
   }
 
   void _openPage(int page) {
+    _wordFocus.value = null;
     _setTab(0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_pages?.hasClients ?? false) _pages!.jumpToPage(page - 1);
@@ -143,6 +159,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _pages?.dispose();
+    _wordFocus.dispose();
     super.dispose();
   }
 
@@ -167,19 +184,23 @@ class _HomeShellState extends State<HomeShell> {
     Widget readingTab;
     Widget indexTab;
     if (book != null) {
-      readingTab = MushafScreen(
-        key: ValueKey(id),
-        book: book,
-        progress: progress,
-        controller: _controllerFor(id),
-        onTap: _toggleBars,
-        onPageChanged: _hideBars,
+      readingTab = WordFocusScope(
+        focus: _wordFocus,
+        child: MushafScreen(
+          key: ValueKey(id),
+          book: book,
+          progress: progress,
+          controller: _controllerFor(id),
+          onTap: _toggleBars,
+          onPageChanged: _onPageChanged,
+        ),
       );
       indexTab = IndexScreen(
         key: ValueKey(id),
         book: book,
         progress: progress,
         onOpenPage: _openPage,
+        onOpenWord: _openWord,
       );
     } else {
       readingTab = indexTab = _Preparing(
