@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/mushaf_data.dart';
@@ -453,7 +451,7 @@ class SurahHeader extends StatelessWidget {
   }
 }
 
-/// الإطار: حاشية ذهبية رفيعة، وفي الطرفين نجمة ثمانية، وفي الوسط خرطوشة
+/// الإطار: حاشية ذهبية رفيعة، وفي الطرفين معيّن، وفي الوسط خرطوشة
 /// مدببة الطرفين يُكتب فيها الاسم.
 class _HeaderOrnament extends CustomPainter {
   _HeaderOrnament(this.gold, this.fill, this.page, this.accent);
@@ -514,23 +512,21 @@ class _HeaderOrnament extends CustomPainter {
     canvas.drawPath(cartouche(0), Paint()..color = page);
     canvas.drawPath(cartouche(0), line);
 
-    // نجمة ثمانية في كل طرف، بلون التطبيق وحاشية ذهبية.
+    // معيّن في كل طرف، بلون التطبيق وحاشية ذهبية.
     final r = h * 0.27;
     for (final x in [h * 0.85, s.width - h * 0.85]) {
-      final star = Path();
-      for (var i = 0; i < 16; i++) {
-        final a = i * 3.14159265 / 8 - 3.14159265 / 2;
-        final rr = i.isEven ? r : r * 0.62;
-        final p = Offset(x + rr * _cos(a), cy + rr * _sin(a));
-        i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
-      }
-      star.close();
-      canvas.drawPath(star, Paint()..color = accent.withValues(alpha: 0.85));
-      canvas.drawPath(star, thin..strokeWidth = 0.9);
+      final lozenge = Path()
+        ..moveTo(x, cy - r)
+        ..lineTo(x + r, cy)
+        ..lineTo(x, cy + r)
+        ..lineTo(x - r, cy)
+        ..close();
+      canvas.drawPath(lozenge, Paint()..color = accent.withValues(alpha: 0.85));
+      canvas.drawPath(lozenge, thin..strokeWidth = 0.9);
       canvas.drawCircle(Offset(x, cy), r * 0.22, Paint()..color = gold);
       thin.strokeWidth = 0.7;
 
-      // معينات صغيرة بين النجمة والخرطوشة.
+      // معينات صغيرة بين المعيّن والخرطوشة.
       final from = x < cx ? x + r * 1.6 : cx + cw / 2 + ch * 0.55;
       final to = x < cx ? cx - cw / 2 - ch * 0.55 : x - r * 1.6;
       const n = 3;
@@ -549,9 +545,6 @@ class _HeaderOrnament extends CustomPainter {
       }
     }
   }
-
-  static double _cos(double a) => math.cos(a);
-  static double _sin(double a) => math.sin(a);
 
   @override
   bool shouldRepaint(_HeaderOrnament old) =>
