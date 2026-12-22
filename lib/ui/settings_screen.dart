@@ -86,6 +86,21 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 28),
             Text(
+              'تعليم الكلمات',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.muted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'اضغط مطولًا على أي كلمة في الصفحة لتعلّمها بلون أو تزيل '
+              'تعليمها.',
+              style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
+            ),
+            const SizedBox(height: 28),
+            Text(
               'الشاشة',
               style: TextStyle(
                 fontSize: 13,

@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,23 +79,29 @@ class PageGeometry {
   double lineTop(int i) => top + i * slot;
 }
 
-/// كلمة خلاف مرسومة: موضعها على الصفحة لالتقاط اللمس.
+/// كلمة مرسومة: موضعها على الصفحة لالتقاط اللمس ولرسم التعليم خلفها.
 class WordHit {
-  const WordHit(this.rect, this.location);
+  const WordHit(this.rect, this.location, this.glyph, {required this.isKhilaf});
   final Rect rect;
   final String location;
+  final String glyph;
+
+  /// الكلمة ملوّنة موضعَ خلاف، فلمسها يفتح بطاقة الخلاف.
+  final bool isKhilaf;
 }
 
 /// صفحة مرسومة مسبقًا: كل كلماتها مسجّلة في [picture] تُعاد كما هي عند
 /// التقليب دون أي قياس أو بناء جديد.
 class RenderedPage {
-  RenderedPage(this.picture, this.hits);
+  RenderedPage(this.picture, this.words);
   final ui.Picture picture;
-  final List<WordHit> hits;
 
-  String? hitTest(Offset p) {
-    for (final h in hits) {
-      if (h.rect.contains(p)) return h.location;
+  /// كلمات الصفحة كلها، دون أرقام الآيات.
+  final List<WordHit> words;
+
+  WordHit? wordAt(Offset p) {
+    for (final w in words) {
+      if (w.rect.contains(p)) return w;
     }
     return null;
   }
@@ -163,6 +170,7 @@ class PageRenderer {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final hits = <WordHit>[];
+    String? previous;
 
     ui.Paragraph word(String glyph, Color color) {
       final b =
@@ -200,12 +208,15 @@ class PageRenderer {
       final top = g.lineTop(li);
       final words = line.words;
       final paras = <ui.Paragraph>[];
-      final locations = <String?>[];
+      final isWord = <bool>[];
+      final isKhilaf = <bool>[];
       for (var i = 0; i < words.length; i++) {
         final w = words[i];
         // رقم الآية يشارك آخر كلمة في موضعها، فلا يُلوَّن إلا الكلمة نفسها.
-        final isWord = i == 0 || words[i - 1].location != w.location;
-        final reading = isWord
+        // وقد يقع الرقم أول السطر وكلمته آخر السطر السابق.
+        isWord.add(previous != w.location);
+        previous = w.location;
+        final reading = isWord[i]
             ? book.readingAt(w.location, spec.riwayat)
             : null;
         final shown = reading != null && (reading.isFarsh || spec.showUsul);
@@ -215,7 +226,7 @@ class PageRenderer {
             ? spec.khilaf
             : spec.usul;
         paras.add(word(w.glyph, color));
-        locations.add(shown ? w.location : null);
+        isKhilaf.add(shown);
       }
       final total = paras.fold<double>(0, (s, p) => s + p.width);
 
@@ -236,9 +247,15 @@ class PageRenderer {
         x -= pad + p.width;
         final y = top + (g.slot - p.height) / 2;
         canvas.drawParagraph(p, Offset(x, y));
-        final loc = locations[i];
-        if (loc != null) {
-          hits.add(WordHit(Rect.fromLTWH(x, top, p.width, g.slot), loc));
+        if (isWord[i]) {
+          hits.add(
+            WordHit(
+              Rect.fromLTWH(x, top, p.width, g.slot),
+              words[i].location,
+              words[i].glyph,
+              isKhilaf: isKhilaf[i],
+            ),
+          );
         }
         x -= pad + gap;
         p.dispose();
@@ -248,14 +265,35 @@ class PageRenderer {
   }
 }
 
-/// يعرض صورة صفحة جاهزة.
+/// يعرض صورة صفحة جاهزة، وخلفها تعليم الكلمات. التعليم خارج الصورة المحفوظة
+/// فلا يُعاد رسم الصفحة عند تغييره.
 class RenderedPagePainter extends CustomPainter {
-  RenderedPagePainter(this.page);
+  RenderedPagePainter(this.page, this.marks);
   final RenderedPage page;
 
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPicture(page.picture);
+  /// موضع كل كلمة معلّمة ولون خلفيتها.
+  final List<(Rect, Color)> marks;
 
   @override
-  bool shouldRepaint(RenderedPagePainter old) => old.page != page;
+  void paint(Canvas canvas, Size size) {
+    for (final (rect, color) in marks) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            rect.left - 1,
+            rect.top + rect.height * 0.06,
+            rect.right + 1,
+            rect.bottom - rect.height * 0.06,
+          ),
+          const Radius.circular(6),
+        ),
+        Paint()..color = color,
+      );
+    }
+    canvas.drawPicture(page.picture);
+  }
+
+  @override
+  bool shouldRepaint(RenderedPagePainter old) =>
+      old.page != page || !listEquals(old.marks, marks);
 }

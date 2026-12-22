@@ -8,6 +8,7 @@ import 'data/page_fonts.dart';
 import 'data/riwaya.dart';
 import 'data/riwaya_store.dart';
 import 'data/settings.dart';
+import 'data/word_marks.dart';
 import 'theme.dart';
 import 'ui/index_screen.dart';
 import 'ui/mushaf_screen.dart';
@@ -26,14 +27,20 @@ Future<void> main() async {
   );
   final settings = AppSettings(prefs);
   settings.applyKeepScreenOn().ignore();
-  runApp(QiraatApp(store: store, settings: settings));
+  runApp(QiraatApp(store: store, settings: settings, marks: WordMarks(prefs)));
 }
 
 class QiraatApp extends StatelessWidget {
-  const QiraatApp({super.key, required this.store, required this.settings});
+  const QiraatApp({
+    super.key,
+    required this.store,
+    required this.settings,
+    required this.marks,
+  });
 
   final RiwayaStore store;
   final AppSettings settings;
+  final WordMarks marks;
 
   @override
   Widget build(BuildContext context) {
@@ -41,20 +48,23 @@ class QiraatApp extends StatelessWidget {
       store: store,
       child: SettingsScope(
         settings: settings,
-        child: ListenableBuilder(
-          listenable: settings,
-          builder: (context, _) => MaterialApp(
-            title: 'مصحف القراءات',
-            debugShowCheckedModeBanner: false,
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            theme: buildTheme(Brightness.light),
-            darkTheme: buildTheme(Brightness.dark),
-            themeMode: settings.themeMode,
-            home: StartupGate(
-              store: store,
-              home: HomeShell(store: store, settings: settings),
+        child: WordMarksScope(
+          marks: marks,
+          child: ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => MaterialApp(
+              title: 'مصحف القراءات',
+              debugShowCheckedModeBanner: false,
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              theme: buildTheme(Brightness.light),
+              darkTheme: buildTheme(Brightness.dark),
+              themeMode: settings.themeMode,
+              home: StartupGate(
+                store: store,
+                home: HomeShell(store: store, settings: settings),
+              ),
             ),
           ),
         ),
