@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bookmarks.dart';
 import 'mushaf_book.dart';
 import 'mushaf_data.dart';
 import 'page_fonts.dart';
@@ -42,6 +43,7 @@ class RiwayaStore extends ChangeNotifier {
   DownloadState? _download;
   final Map<RiwayaId, Future<MushafBook>> _books = {};
   final Map<String, ReadingProgress> _progress = {};
+  final Map<String, Bookmarks> _bookmarks = {};
 
   /// بيانات المصحف كاملة على الجهاز.
   bool get ready => _ready;
@@ -124,12 +126,24 @@ class RiwayaStore extends ChangeNotifier {
   /// المستخدم الذاكرة المنفصلة. الموضع المشترك وموضع حفص على المفاتيح
   /// القديمة حتى لا يضيع موضع من قرأ قبل إضافة الروايات.
   ReadingProgress progressFor(RiwayaId id) {
-    final prefix = separateProgress && id != RiwayaId.hafs ? '${id.name}_' : '';
+    final prefix = _memoryPrefix(id);
     return _progress.putIfAbsent(
       prefix,
       () => ReadingProgress(prefs, prefix: prefix),
     );
   }
+
+  /// العلامات المرجعية: تتبع خيار الذاكرة المنفصلة كموضع القراءة.
+  Bookmarks bookmarksFor(RiwayaId id) {
+    final prefix = _memoryPrefix(id);
+    return _bookmarks.putIfAbsent(
+      prefix,
+      () => Bookmarks(prefs, prefix: prefix),
+    );
+  }
+
+  String _memoryPrefix(RiwayaId id) =>
+      separateProgress && id != RiwayaId.hafs ? '${id.name}_' : '';
 
   /// يتحقق من الملفات الموجودة على الجهاز.
   Future<void> refresh() async {

@@ -7,6 +7,7 @@ import '../data/mushaf_book.dart';
 import '../data/riwaya.dart';
 import '../data/settings.dart';
 import '../theme.dart';
+import 'bookmark_sheet.dart';
 import 'page_renderer.dart';
 import 'riwaya_sheet.dart';
 
@@ -43,6 +44,9 @@ class MushafPageView extends StatelessWidget {
   /// لمسة على الصفحة خارج مواضع الخلاف.
   final VoidCallback? onTap;
 
+  /// هامش ذيل الصفحة فوق رقمها وتحته، ضمن ارتفاع ٤٨.
+  static const _footerPadding = EdgeInsets.only(top: 6, bottom: 10);
+
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
@@ -50,8 +54,10 @@ class MushafPageView extends StatelessWidget {
     return ColoredBox(
       color: c.page,
       child: SafeArea(
+        // لوحة المفاتيح (عند تسمية علامة) لا تغيّر أبعاد الصفحة.
+        maintainBottomViewPadding: true,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
           child: Column(
             children: [
               _PageHeader(
@@ -62,12 +68,23 @@ class MushafPageView extends StatelessWidget {
               Expanded(
                 child: _HafsPageBody(book: b, number: number, onTap: onTap),
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Spacer(),
-                  _PageNumber(number: number),
-                ],
+              SizedBox(
+                height: 48,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BookmarkButton(
+                      book: b,
+                      page: number,
+                      iconPadding: _footerPadding,
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: _footerPadding,
+                      child: _PageNumber(number: number),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -138,9 +138,10 @@ class SettingsScreen extends StatelessWidget {
             SwitchTile(
               title: 'ذاكرة منفصلة لكل رواية',
               subtitle: store.separateProgress
-                  ? 'لكل رواية آخر صفحة قرأتها فيها وتقدّمها في السور.'
-                  : 'موضع القراءة مشترك بين الروايات، وتغيير الرواية يُبقيك '
-                        'في صفحتك.',
+                  ? 'لكل رواية آخر صفحة قرأتها فيها وتقدّمها في السور '
+                        'وعلاماتها المرجعية.'
+                  : 'موضع القراءة والعلامات المرجعية مشتركة بين الروايات، '
+                        'وتغيير الرواية يُبقيك في صفحتك.',
               value: store.separateProgress,
               onChanged: store.setSeparateProgress,
             ),

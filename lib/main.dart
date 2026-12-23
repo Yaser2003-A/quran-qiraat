@@ -190,6 +190,8 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     return Scaffold(
+      // لوحة المفاتيح لا تغيّر أبعاد صفحة المصحف.
+      resizeToAvoidBottomInset: _tab != 0,
       body: Stack(
         children: [
           Positioned.fill(
