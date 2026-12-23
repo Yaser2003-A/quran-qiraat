@@ -163,58 +163,60 @@ class _IndexScreenState extends State<IndexScreen> {
                   onOpenPage: widget.onOpenPage,
                 )
               else ...[
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                sliver: SliverToBoxAdapter(
-                  child: TextField(
-                    controller: _field,
-                    onChanged: _setQuery,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'ابحث عن سورة أو كلمة في القرآن',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'مسح البحث',
-                              icon: const Icon(Icons.close),
-                              onPressed: _clear,
-                            ),
-                      filled: true,
-                      fillColor: c.surface,
-                      contentPadding: EdgeInsets.zero,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: c.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: c.border),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  sliver: SliverToBoxAdapter(
+                    child: TextField(
+                      controller: _field,
+                      onChanged: _setQuery,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'ابحث عن سورة أو كلمة في القرآن',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'مسح البحث',
+                                icon: const Icon(Icons.close),
+                                onPressed: _clear,
+                              ),
+                        filled: true,
+                        fillColor: c.surface,
+                        contentPadding: EdgeInsets.zero,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: c.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: c.border),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (_searching && surahs.isNotEmpty)
-                const SliverToBoxAdapter(child: _SectionTitle('السور')),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(12, 0, 12, _searching ? 4 : 16),
-                sliver: SliverList.separated(
-                  itemCount: surahs.length,
-                  separatorBuilder: (_, _) =>
-                      Divider(height: 1, color: c.border.withValues(alpha: .5)),
-                  itemBuilder: (context, i) {
-                    final s = surahs[i];
-                    final last = widget.progress.lastPageInSurah(s.number);
-                    return _SurahTile(
-                      surah: s,
-                      lastPage: last,
-                      onTap: () => widget.onOpenPage(last ?? s.startPage),
-                    );
-                  },
+                if (_searching && surahs.isNotEmpty)
+                  const SliverToBoxAdapter(child: _SectionTitle('السور')),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(12, 0, 12, _searching ? 4 : 16),
+                  sliver: SliverList.separated(
+                    itemCount: surahs.length,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      color: c.border.withValues(alpha: .5),
+                    ),
+                    itemBuilder: (context, i) {
+                      final s = surahs[i];
+                      final last = widget.progress.lastPageInSurah(s.number);
+                      return _SurahTile(
+                        surah: s,
+                        lastPage: last,
+                        onTap: () => widget.onOpenPage(last ?? s.startPage),
+                      );
+                    },
+                  ),
                 ),
-              ),
-              if (_searching) ..._ayahResults(c),
+                if (_searching) ..._ayahResults(c),
               ],
             ],
           );

@@ -7,6 +7,7 @@ import 'package:quran_qiraat/data/quran_search.dart';
 import 'package:quran_qiraat/data/riwaya.dart';
 import 'package:quran_qiraat/data/riwaya_store.dart';
 import 'package:quran_qiraat/data/settings.dart';
+import 'package:quran_qiraat/data/word_marks.dart';
 import 'package:quran_qiraat/main.dart';
 import 'package:quran_qiraat/theme.dart';
 import 'package:quran_qiraat/ui/mushaf_screen.dart';
@@ -67,12 +68,15 @@ void main() {
         store: store,
         child: SettingsScope(
           settings: settings,
-          child: MaterialApp(
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            theme: buildTheme(Brightness.light),
-            home: HomeShell(store: store, settings: settings),
+          child: WordMarksScope(
+            marks: WordMarks(prefs),
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              theme: buildTheme(Brightness.light),
+              home: HomeShell(store: store, settings: settings),
+            ),
           ),
         ),
       ),

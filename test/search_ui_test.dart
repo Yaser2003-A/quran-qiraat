@@ -10,8 +10,10 @@ import 'package:quran_qiraat/data/page_fonts.dart';
 import 'package:quran_qiraat/data/quran_search.dart';
 import 'package:quran_qiraat/data/reading_progress.dart';
 import 'package:quran_qiraat/data/riwaya.dart';
+import 'package:quran_qiraat/data/riwaya_store.dart';
 import 'package:quran_qiraat/theme.dart';
 import 'package:quran_qiraat/ui/index_screen.dart';
+import 'package:quran_qiraat/ui/riwaya_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -28,24 +30,31 @@ void main() {
     }))!;
     (int, Set<String>)? opened;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildTheme(Brightness.light),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: IndexScreen(
-              book: MushafBook(
-                repo,
-                PageFonts(
-                  client: MockClient(
-                    (_) async => http.Response('', HttpStatus.notFound),
+      RiwayaScope(
+        store: RiwayaStore(
+          prefs: prefs,
+          hafsRepo: repo,
+          hafsFonts: PageFonts(),
+        ),
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: IndexScreen(
+                book: MushafBook(
+                  repo,
+                  PageFonts(
+                    client: MockClient(
+                      (_) async => http.Response('', HttpStatus.notFound),
+                    ),
                   ),
+                  info: riwayaInfo(RiwayaId.hafs),
                 ),
-                info: riwayaInfo(RiwayaId.hafs),
+                progress: ReadingProgress(prefs),
+                onOpenPage: (_) {},
+                onOpenWord: (page, words) => opened = (page, words),
               ),
-              progress: ReadingProgress(prefs),
-              onOpenPage: (_) {},
-              onOpenWord: (page, words) => opened = (page, words),
             ),
           ),
         ),
@@ -74,6 +83,15 @@ void main() {
     await settle();
     expect(find.text('سورة البقرة · الآية ٢٥٥'), findsOneWidget);
     await tester.tap(find.text('الكلمة كاملة'));
+    await settle();
+    expect(find.text('لا توجد آية فيها «رسيه»'), findsOneWidget);
+
+    // العلامات والعودة منها لا تمسح ما كُتب في البحث.
+    await tester.tap(find.text('العلامات'));
+    await settle();
+    expect(find.text('متابعة القراءة'), findsOneWidget);
+    expect(find.text('لا توجد آية فيها «رسيه»'), findsNothing);
+    await tester.tap(find.text('السور').first);
     await settle();
     expect(find.text('لا توجد آية فيها «رسيه»'), findsOneWidget);
 

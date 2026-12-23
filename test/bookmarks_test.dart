@@ -76,6 +76,7 @@ void main() {
                       book: book,
                       progress: store.progressFor(RiwayaId.hafs),
                       onOpenPage: (p) => opened = p,
+                      onOpenWord: (_, _) {},
                     ),
                   ),
                   SizedBox(
