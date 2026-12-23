@@ -107,6 +107,11 @@ void main() {
     final shouba = khilaf['2:51:7']!.readings[RiwayaId.shouba]!;
     expect(shouba.text.contains('\u0630\u062a'), isTrue);
     expect(shouba.reason, contains('إدغام الذال في التاء'));
+    // «ما لي» كلمتان في الصفحة: الخلاف على الياء، وما بعدها على «لا».
+    expect(khilaf['27:20:5']!.hafs, startsWith('م'));
+    expect(khilaf['27:20:6']!.hafs, startsWith('ل'));
+    expect(khilaf['15:7:3']!.hafs, startsWith('ت'));
+    expect(khilaf['36:22:3']!.hafs, startsWith('ل'));
     // «وعدنا» فرش عند أبي عمرو (البقرة ٥١، الكلمة ٢).
     final doori = khilaf['2:51:2']!.readings[RiwayaId.doori]!;
     expect(doori.isFarsh, isTrue);

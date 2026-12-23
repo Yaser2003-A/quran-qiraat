@@ -153,6 +153,19 @@ for rid, path in FILES.items():
         e = out.setdefault(loc, {'h': hw, 'v': {}})
         e['v'][rid] = [ow, why, 'f' if kind == 'فرش' else 'u']
 
+# «وما لي» في يس ٢٢ يقرؤها الستة بفتح الياء، والفرق في فصل الكتابة وحده.
+out.pop('36:22:1', None)
+# كلمة النص مكتوبة في الصفحة كلمتين («لو ما»، «ما لي»، «وما لي»)، فيتأخر رقم ما
+# بعدها. وخلاف «ما لي» في الياء، فيقع على كلمتها الثانية.
+SPLIT = {'15:7': 2, '27:20': 4, '36:22': 2}
+
+
+def page_location(loc):
+    aya, w = loc.rsplit(':', 1)
+    return f'{aya}:{int(w) + 1}' if int(w) >= SPLIT.get(aya, 999) else loc
+
+
+out = {page_location(k): v for k, v in out.items()}
 key = lambda k: tuple(map(int, k.split(':')))
 out = {k: out[k] for k in sorted(out, key=key)}
 json.dump(out, open('assets/data/khilaf.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

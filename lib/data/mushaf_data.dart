@@ -99,6 +99,15 @@ class MushafRepository {
   MushafPage page(int number) => pages[number - 1];
   Surah surah(int number) => surahs[number - 1];
 
+  /// صفحة الكلمة ذات الموضع [location] (سورة:آية:كلمة).
+  int pageOf(String location) => _pageOf[location]!;
+
+  late final Map<String, int> _pageOf = {
+    for (final p in pages)
+      for (final l in p.lines)
+        for (final w in l.words) w.location: p.number,
+  };
+
   static Future<MushafRepository> load([AssetBundle? bundle]) async {
     final b = bundle ?? rootBundle;
     final pagesJson =
