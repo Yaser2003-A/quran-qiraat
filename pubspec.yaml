@@ -1,0 +1,69 @@
+name: quran_qiraat
+description: "تطبيق القراءات العشر: مصحف بصفحات المدينة مع تمييز الخلاف بين الروايات."
+publish_to: 'none'
+version: 0.6.0+12
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.7.0
+  material_ui: ^1.14.0
+  path_provider: ^2.1.6
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/
+    - assets/splash/splash.png
+  fonts:
+    - family: Almarai
+      fonts:
+        - asset: assets/fonts/Almarai-Regular.ttf
+        - asset: assets/fonts/Almarai-Bold.ttf
+          weight: 700
+    - family: Bismillah
+      fonts:
+        - asset: assets/fonts/Bismillah.ttf
+    - family: SurahNames
+      fonts:
+        - asset: assets/fonts/SurahNames.ttf
+    - family: KFGQPCHafs
+      fonts:
+        - asset: assets/fonts/KFGQPC-Hafs.ttf
+    - family: KFGQPCShouba
+      fonts:
+        - asset: assets/fonts/KFGQPC-Shouba.ttf
+    - family: KFGQPCWarsh
+      fonts:
+        - asset: assets/fonts/KFGQPC-Warsh.ttf
+    - family: KFGQPCQaloon
+      fonts:
+        - asset: assets/fonts/KFGQPC-Qaloon.ttf
+    - family: KFGQPCDoori
+      fonts:
+        - asset: assets/fonts/KFGQPC-Doori.ttf
+    - family: KFGQPCSoosi
+      fonts:
+        - asset: assets/fonts/KFGQPC-Soosi.ttf
+
+flutter_native_splash:
+  color: "#F6F1E7"
+  image: assets/splash/splash.png
+  color_dark: "#14191B"
+  android_12:
+    color: "#F6F1E7"
+    image: assets/splash/splash_a12.png
+    color_dark: "#14191B"
+  web: false
