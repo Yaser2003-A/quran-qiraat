@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +10,7 @@ import 'data/page_fonts.dart';
 import 'data/riwaya.dart';
 import 'data/riwaya_store.dart';
 import 'data/settings.dart';
+import 'data/stable_insets.dart';
 import 'data/word_marks.dart';
 import 'theme.dart';
 import 'ui/index_screen.dart';
@@ -85,7 +88,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
 
   /// في شاشة المصحف يختفي الشريط السفلي وأشرطة النظام لتتسع الصفحة،
@@ -104,10 +107,31 @@ class _HomeShellState extends State<HomeShell> {
   /// الصفحة التي كان يقرؤها قبل أن يفتح نتيجة بحث، ليعود إليها بزر.
   int? _returnPage;
 
+  /// null حتى تُقرأ من أندرويد، وفي المنصات الأخرى.
+  StableInsets? _insets;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _applySystemBars();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _readInsets();
+  }
+
+  /// تدوير الشاشة أو تغيير نوع التنقل (أزرار أو إيماءات) يغيّر الهوامش.
+  @override
+  void didChangeMetrics() => _readInsets();
+
+  Future<void> _readInsets() async {
+    final insets = await StableInsets.read(View.of(context).devicePixelRatio);
+    if (mounted && insets != null && insets != _insets) {
+      setState(() => _insets = insets);
+    }
   }
 
   RiwayaStore get _store => widget.store;
@@ -185,6 +209,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pages?.dispose();
     _wordFocus.dispose();
     super.dispose();
@@ -238,20 +263,49 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     final returnPage = _returnPage;
-    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final media = MediaQuery.of(context);
+    final cutout = _insets?.cutout ?? media.viewPadding;
+    final bars = _insets?.bars ?? media.viewPadding;
+    final navShown = _tab != 0 || _barsVisible;
+
+    // الفهرس والإعدادات ينتهيان فوق الشريط السفلي، أو فوق لوحة المفاتيح.
+    Widget aboveNav(Widget child) => Padding(
+      padding: EdgeInsets.only(
+        bottom: math.max(
+          media.viewInsets.bottom,
+          bars.bottom + FloatingNav.height,
+        ),
+      ),
+      child: MediaQuery(
+        data: media.copyWith(
+          padding: bars.copyWith(bottom: 0),
+          viewPadding: bars.copyWith(bottom: 0),
+          viewInsets: EdgeInsets.zero,
+        ),
+        child: child,
+      ),
+    );
 
     return Scaffold(
-      // لوحة المفاتيح لا تغيّر أبعاد صفحة المصحف.
-      resizeToAvoidBottomInset: _tab != 0,
+      // صفحة المصحف تملأ الشاشة دائمًا، حتى وهي خلف شاشة أخرى: لا يغيّر
+      // أبعادها الشريط السفلي ولا أشرطة النظام ولا لوحة المفاتيح.
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(
             child: IndexedStack(
               index: _tab,
               children: [
-                readingTab,
-                indexTab,
-                SettingsScreen(settings: widget.settings),
+                MediaQuery(
+                  data: media.copyWith(
+                    padding: cutout,
+                    viewPadding: cutout,
+                    viewInsets: EdgeInsets.zero,
+                  ),
+                  child: readingTab,
+                ),
+                aboveNav(indexTab),
+                aboveNav(SettingsScreen(settings: widget.settings)),
               ],
             ),
           ),
@@ -263,7 +317,9 @@ class _HomeShellState extends State<HomeShell> {
               curve: Curves.easeOut,
               left: 0,
               right: 0,
-              bottom: bottomInset + (_barsVisible ? 82 : 2),
+              bottom: _barsVisible
+                  ? bars.bottom + FloatingNav.height + 8
+                  : cutout.bottom + 2,
               child: Center(
                 child: ReturnButton(
                   page: returnPage,
@@ -272,33 +328,28 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ),
-          // فوق المصحف يطفو شريط صغير مستدير ويختفي، ولا يقتطع من مساحة الصفحة.
-          if (_tab == 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: !_barsVisible,
-                child: AnimatedOpacity(
-                  opacity: _barsVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
-                  child: AnimatedSlide(
-                    offset: _barsVisible ? Offset.zero : const Offset(0, 0.4),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    child: FloatingNav(selected: _tab, onSelect: _setTab),
-                  ),
+          // شريط واحد لكل الشاشات في موضع واحد: ثابت في الفهرس والإعدادات،
+          // ويظهر ويختفي فوق المصحف دون أن يقتطع من مساحة الصفحة.
+          Positioned(
+            left: bars.left,
+            right: bars.right,
+            bottom: bars.bottom,
+            child: IgnorePointer(
+              ignoring: !navShown,
+              child: AnimatedOpacity(
+                opacity: navShown ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: AnimatedSlide(
+                  offset: navShown ? Offset.zero : const Offset(0, 0.4),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  child: FloatingNav(selected: _tab, onSelect: _setTab),
                 ),
               ),
             ),
+          ),
         ],
       ),
-      // الشريط نفسه في كل الواجهات: يطفو فوق المصحف ويختفي، وفي الفهرس
-      // والإعدادات ثابت أسفل الشاشة لا يغطي المحتوى.
-      bottomNavigationBar: _tab == 0
-          ? null
-          : FloatingNav(selected: _tab, onSelect: _setTab),
     );
   }
 }
@@ -346,7 +397,8 @@ class _Preparing extends StatelessWidget {
   }
 }
 
-/// شريط التنقل فوق صفحة المصحف: مستدير وصغير، يطفو فوق أسفل الصفحة.
+/// شريط التنقل: مستدير وصغير، يطفو فوق أسفل الشاشة. موضعه فوق شريط النظام
+/// يحدده من يعرضه.
 class FloatingNav extends StatelessWidget {
   const FloatingNav({
     super.key,
@@ -357,6 +409,12 @@ class FloatingNav extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onSelect;
 
+  static const _barHeight = 60.0;
+  static const _bottomGap = 14.0;
+
+  /// ما يشغله الشريط من أسفل الشاشة مع الفراغ تحته.
+  static const height = _barHeight + _bottomGap;
+
   static const _items = [
     (Icons.menu_book, 'المصحف'),
     (Icons.format_list_bulleted, 'الفهرس'),
@@ -366,66 +424,61 @@ class FloatingNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<MushafColors>()!;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(40, 0, 40, 14),
-        child: Material(
-          color: c.surface,
-          elevation: 6,
-          shadowColor: Colors.black.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            height: 60,
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < _items.length; i++)
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => onSelect(i),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: i == selected
-                              ? AppColors.primary.withValues(alpha: 0.12)
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              _items[i].$1,
-                              size: 22,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(40, 0, 40, _bottomGap),
+      child: Material(
+        color: c.surface,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          height: _barHeight,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            border: Border.all(color: c.border),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < _items.length; i++)
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => onSelect(i),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: i == selected
+                            ? AppColors.primary.withValues(alpha: 0.12)
+                            : null,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _items[i].$1,
+                            size: 22,
+                            color: i == selected ? AppColors.primary : c.muted,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _items[i].$2,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: i == selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
                               color: i == selected
                                   ? AppColors.primary
                                   : c.muted,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _items[i].$2,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: i == selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: i == selected
-                                    ? AppColors.primary
-                                    : c.muted,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
