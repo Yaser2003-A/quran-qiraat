@@ -6,10 +6,12 @@ import '../data/mushaf_data.dart';
 import '../data/mushaf_book.dart';
 import '../data/riwaya.dart';
 import '../data/settings.dart';
+import '../data/word_marks.dart';
 import '../theme.dart';
 import 'bookmark_sheet.dart';
 import 'page_renderer.dart';
 import 'riwaya_sheet.dart';
+import 'word_mark_sheet.dart';
 
 // البسملة بخط الصفحة الأولى من مصحف المدينة (QCF V2)، مقتطعًا في Bismillah.ttf.
 const _basmala = '\uFC41 \uFC42 \uFC43 \uFC44';
@@ -193,6 +195,8 @@ class _PageLines extends StatelessWidget {
     final c = Theme.of(context).extension<MushafColors>()!;
     final showUsul = SettingsScope.of(context).showUsul;
     final chosen = RiwayaScope.of(context).chosenMask;
+    final marks = WordMarksScope.of(context);
+    final brightness = Theme.of(context).brightness;
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
@@ -231,17 +235,36 @@ class _PageLines extends StatelessWidget {
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) {
-            final loc = rendered.hitTest(d.localPosition);
-            if (loc == null) {
+            final word = rendered.wordAt(d.localPosition);
+            if (word == null || !word.isKhilaf) {
               onTap?.call();
             } else {
+              final loc = word.location;
               showKhilafSheet(context, book, loc, book.khilaf[loc]!);
             }
+          },
+          // الضغط المطوّل على أي كلمة، ولو كانت موضع خلاف، يفتح تعليمها.
+          onLongPressStart: (d) {
+            final word = rendered.wordAt(d.localPosition);
+            if (word == null) return;
+            Feedback.forLongPress(context);
+            showWordMarkSheet(
+              context,
+              book: book,
+              page: page.number,
+              word: word,
+            );
           },
           child: Stack(
             children: [
               Positioned.fill(
-                child: CustomPaint(painter: RenderedPagePainter(rendered)),
+                child: CustomPaint(
+                  painter: RenderedPagePainter(rendered, [
+                    for (final w in rendered.words)
+                      if (marks[w.location] case final mark?)
+                        (w.rect, mark.background(brightness)),
+                  ]),
+                ),
               ),
               ...overlays,
             ],
