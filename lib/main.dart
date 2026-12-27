@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/cloud_auth.dart';
+import 'data/cloud_sync.dart';
+import 'data/drive_file.dart';
+import 'data/google_config.dart';
 import 'data/mushaf_book.dart';
 import 'data/mushaf_data.dart';
 import 'data/page_fonts.dart';
@@ -32,7 +36,50 @@ Future<void> main() async {
   );
   final settings = AppSettings(prefs);
   settings.applyKeepScreenOn().ignore();
-  runApp(QiraatApp(store: store, settings: settings, marks: WordMarks(prefs)));
+  final marks = WordMarks(prefs);
+  runApp(
+    QiraatApp(
+      store: store,
+      settings: settings,
+      marks: marks,
+      cloud: googleSignInAvailable
+          ? connectCloud(
+              store: store,
+              settings: settings,
+              marks: marks,
+              auth: GoogleCloudAuth(),
+              drive: DriveFile(),
+            )
+          : null,
+    ),
+  );
+}
+
+/// يربط بيانات القارئ بحسابه: كل تغيير يُحفظ فيه، وما يُستعاد منه تعيد
+/// الشاشات قراءته.
+CloudSync connectCloud({
+  required RiwayaStore store,
+  required AppSettings settings,
+  required WordMarks marks,
+  required CloudAuth auth,
+  required DriveFile drive,
+}) {
+  final cloud = CloudSync(
+    prefs: store.prefs,
+    auth: auth,
+    drive: drive,
+    onRestored: () {
+      settings.reload();
+      marks.reload();
+      store.reload();
+    },
+  );
+  store
+    ..onMemoryChanged = cloud.localChanged
+    ..addListener(cloud.localChanged);
+  settings.addListener(cloud.localChanged);
+  marks.addListener(cloud.localChanged);
+  return cloud..start();
 }
 
 class QiraatApp extends StatelessWidget {
@@ -41,14 +88,22 @@ class QiraatApp extends StatelessWidget {
     required this.store,
     required this.settings,
     required this.marks,
+    this.cloud,
   });
 
   final RiwayaStore store;
   final AppSettings settings;
   final WordMarks marks;
 
+  /// حساب القارئ، أو null إن لم يكن الدخول مهيأً في هذه النسخة.
+  final CloudSync? cloud;
+
   @override
   Widget build(BuildContext context) {
+    return CloudScope(cloud: cloud, child: _scopes());
+  }
+
+  Widget _scopes() {
     return RiwayaScope(
       store: store,
       child: SettingsScope(
@@ -114,6 +169,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _store.restored.addListener(_onRestored);
     _applySystemBars();
   }
 
@@ -207,9 +263,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return _pages!;
   }
 
+  /// استُعيدت بيانات القارئ من حسابه: ينتقل المصحف إلى موضعه المحفوظ.
+  void _onRestored() {
+    final id = _store.current;
+    if (_pages == null || id == null) return;
+    final old = _pages!;
+    final otherRiwaya = id != _riwaya;
+    setState(() {
+      _wordFocus.value = null;
+      _returnPage = null;
+      // رواية أخرى: يُنشأ لها متحكم جديد يفتح على موضعها المستعاد.
+      if (otherRiwaya) _pages = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (otherRiwaya) return old.dispose();
+      if (!mounted || !identical(_pages, old)) return;
+      final page = _store.progressFor(id).lastPage;
+      if (page != null && page != _currentPage && old.hasClients) {
+        old.jumpToPage(page - 1);
+      }
+    });
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _store.restored.removeListener(_onRestored);
     _pages?.dispose();
     _wordFocus.dispose();
     super.dispose();

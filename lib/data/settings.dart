@@ -43,6 +43,12 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// يطبّق الإعدادات بعد استعادتها من حساب القارئ.
+  void reload() {
+    applyKeepScreenOn().ignore();
+    notifyListeners();
+  }
+
   /// يطبّق الخيار على الشاشة. يُستدعى عند بدء التطبيق وعند تغييره.
   Future<void> applyKeepScreenOn() => ScreenAwake.setUserChoice(keepScreenOn);
 }

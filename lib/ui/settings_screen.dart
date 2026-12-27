@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/cloud_sync.dart';
 import '../data/settings.dart';
 import '../theme.dart';
+import 'account_view.dart';
 import 'riwaya_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -24,6 +26,26 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 20),
+            if (CloudScope.of(context) != null) ...[
+              Text(
+                'الحساب',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.muted,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'تُحفظ إعداداتك ومواضع قراءتك وعلاماتك في حسابك على غوغل، '
+                'فتجدها على أي جهاز تدخل منه. وإن كان في الحساب بيانات سابقة '
+                'فهي المقدَّمة عند أول دخول.',
+                style: TextStyle(fontSize: 12.5, height: 1.6, color: c.muted),
+              ),
+              const SizedBox(height: 8),
+              const AccountView(),
+              const SizedBox(height: 28),
+            ],
             Text(
               'المظهر',
               style: TextStyle(
