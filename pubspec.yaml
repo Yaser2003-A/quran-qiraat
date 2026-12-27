@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  google_sign_in: ^7.2.0
+  google_sign_in_platform_interface: ^3.1.0
   http: ^1.7.0
   material_ui: ^1.14.0
   path_provider: ^2.1.6
@@ -27,6 +29,7 @@ flutter:
   assets:
     - assets/data/
     - assets/splash/splash.png
+    - assets/google/g.png
   fonts:
     - family: Almarai
       fonts:

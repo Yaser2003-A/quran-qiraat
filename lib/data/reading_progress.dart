@@ -27,6 +27,9 @@ class ReadingProgress extends ChangeNotifier {
   /// آخر صفحة وصل إليها القارئ في هذه السورة، أو null إن لم يبدأها.
   int? lastPageInSurah(int surah) => _prefs.getInt(_surahKey(surah));
 
+  /// يُبلّغ الشاشات بعد استعادة المواضع من حساب القارئ.
+  void reload() => notifyListeners();
+
   /// يُستدعى عند ظهور صفحة: يحدّث الموضع العام وموضع كل سورة في الصفحة.
   Future<void> recordPage(int page, Iterable<int> surahsOnPage) async {
     await _prefs.setInt(_lastPageKey, page);

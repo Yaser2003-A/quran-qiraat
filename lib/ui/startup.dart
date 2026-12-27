@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/cloud_sync.dart';
 import '../data/riwaya.dart';
 import '../data/riwaya_store.dart';
 import '../data/screen_awake.dart';
 import '../theme.dart';
+import 'account_view.dart';
 import 'mushaf_page_view.dart' show arabicDigits;
 import 'riwaya_sheet.dart';
 
@@ -29,8 +31,22 @@ class _StartupGateState extends State<StartupGate> {
   @override
   void initState() {
     super.initState();
+    widget.store.addListener(_onStore);
     // بعد أول إطار، حتى لا يُبلَّغ عن تغيّر المخزن أثناء البناء.
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_onStore);
+    super.dispose();
+  }
+
+  /// استُعيدت الروايات من حساب القارئ وهو في شاشة اختيارها.
+  void _onStore() {
+    if (_stage == _Stage.choose && widget.store.hasChosen) {
+      setState(() => _stage = _Stage.home);
+    }
   }
 
   Future<void> _check() async {
@@ -231,6 +247,23 @@ class _DownloadScreenState extends State<DownloadScreen>
                   ),
                 ),
               const Spacer(),
+              if (CloudScope.of(context) != null) ...[
+                if (CloudScope.of(context)!.account == null) ...[
+                  Text(
+                    'لك بيانات محفوظة؟ ادخل بحسابك لتستعيد إعداداتك ومواضع '
+                    'قراءتك وعلاماتك.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.7,
+                      color: c.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                const AccountView(canManage: false),
+                const SizedBox(height: 12),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 44,

@@ -42,6 +42,14 @@ class WordMarks extends ChangeNotifier {
     };
   }
 
+  /// يعيد قراءة التعليم بعد استعادته من حساب القارئ.
+  void reload() {
+    _marks
+      ..clear()
+      ..addAll(_read(_prefs));
+    notifyListeners();
+  }
+
   MarkColor? operator [](String location) => _marks[location];
 
   /// يعلّم الكلمة باللون [color]، أو يزيل تعليمها إن كان null.

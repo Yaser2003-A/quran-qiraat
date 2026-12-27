@@ -14,6 +14,17 @@ class Bookmark {
 /// العلامات المرجعية المحفوظة على الجهاز: علامة واحدة لكل صفحة على الأكثر.
 class Bookmarks extends ChangeNotifier {
   Bookmarks(this._prefs, {this.prefix = ''}) {
+    _read();
+  }
+
+  /// يعيد قراءة العلامات بعد استعادتها من حساب القارئ.
+  void reload() {
+    _names.clear();
+    _read();
+    notifyListeners();
+  }
+
+  void _read() {
     final saved = _prefs.getString(_key);
     if (saved == null) return;
     for (final e in (jsonDecode(saved) as Map<String, dynamic>).entries) {

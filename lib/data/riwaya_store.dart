@@ -45,6 +45,28 @@ class RiwayaStore extends ChangeNotifier {
   final Map<String, ReadingProgress> _progress = {};
   final Map<String, Bookmarks> _bookmarks = {};
 
+  /// يُستدعى عند تغيّر موضع القراءة أو العلامات، لحفظها في حساب القارئ.
+  VoidCallback? onMemoryChanged;
+  void _memoryChanged() => onMemoryChanged?.call();
+
+  final _restored = ValueNotifier(0);
+
+  /// يُبلّغ قبل [notifyListeners] حين تُستعاد بيانات القارئ من حسابه، لينتقل
+  /// المصحف إلى موضع القراءة المستعاد.
+  Listenable get restored => _restored;
+
+  /// يعيد قراءة الاختيارات والمواضع والعلامات بعد استعادتها من الحساب.
+  void reload() {
+    _restored.value++;
+    for (final p in _progress.values) {
+      p.reload();
+    }
+    for (final b in _bookmarks.values) {
+      b.reload();
+    }
+    notifyListeners();
+  }
+
   /// بيانات المصحف كاملة على الجهاز.
   bool get ready => _ready;
 
@@ -129,7 +151,7 @@ class RiwayaStore extends ChangeNotifier {
     final prefix = _memoryPrefix(id);
     return _progress.putIfAbsent(
       prefix,
-      () => ReadingProgress(prefs, prefix: prefix),
+      () => ReadingProgress(prefs, prefix: prefix)..addListener(_memoryChanged),
     );
   }
 
@@ -138,7 +160,7 @@ class RiwayaStore extends ChangeNotifier {
     final prefix = _memoryPrefix(id);
     return _bookmarks.putIfAbsent(
       prefix,
-      () => Bookmarks(prefs, prefix: prefix),
+      () => Bookmarks(prefs, prefix: prefix)..addListener(_memoryChanged),
     );
   }
 
